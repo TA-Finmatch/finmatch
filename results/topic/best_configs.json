@@ -1,0 +1,47 @@
+{
+  "LSA": {
+    "config": {
+      "model": "LSA",
+      "sublinear": true,
+      "max_df": 1.0,
+      "min_df": 2,
+      "n_components": 1500,
+      "similarity": "cosine"
+    },
+    "validation": {
+      "precision3": 0.07390625,
+      "recall3": 0.10440104166666667,
+      "ndcg3": 0.10283242870594864
+    }
+  },
+  "LDA": {
+    "config": {
+      "model": "LDA",
+      "max_df": 0.5,
+      "min_df": 2,
+      "n_components": 100,
+      "max_iter": 50,
+      "similarity": "hellinger"
+    },
+    "validation": {
+      "precision3": 0.009583333333333333,
+      "recall3": 0.013671875,
+      "ndcg3": 0.012346631152151994
+    }
+  },
+  "NMF": {
+    "config": {
+      "model": "NMF",
+      "sublinear": false,
+      "max_df": 1.0,
+      "min_df": 2,
+      "n_components": 100,
+      "similarity": "cosine"
+    },
+    "validation": {
+      "precision3": 0.02317708333333333,
+      "recall3": 0.03234375,
+      "ndcg3": 0.0308066017814937
+    }
+  }
+}
