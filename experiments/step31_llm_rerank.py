@@ -39,6 +39,30 @@ SYSTEM = """당신은 한국 공모펀드 상품을 잘 아는 투자 상담 전
 - 후보는 검색 시스템이 매긴 순서 (C01 이 가장 높음) 로 주어집니다. 참고만 하고, 질문에 더 잘 맞는 상품이 뒤에 있으면 그것을 고르세요.
 - 정확히 3개를 서로 다른 후보 번호로 답하세요."""
 
+HINT = "- 후보는 검색 시스템이 매긴 순서 (C01 이 가장 높음) 로 주어집니다. 참고만 하고, 질문에 더 잘 맞는 상품이 뒤에 있으면 그것을 고르세요.\n"
+VARIANTS = {
+    "v0": {},
+    "v1": dict(extra="- 질문 조건이 서로 충돌해 모두 만족하는 상품이 없으면 위험등급 > 상품 유형 > 만기·계좌 성격 > 지역·테마 순서로 지킵니다.\n"),
+    "v2": dict(extra="- 질문 조건을 하나라도 어긴 상품은 고르지 않습니다. 조건을 모두 지킨 상품이 3개 미만일 때만 어긴 정도가 가장 작은 상품으로 채웁니다.\n"),
+    "v3": dict(extra="- 질문 조건을 어긴 상품은 순위를 낮춥니다. 위험등급이 질문과 한 단계 차이 나는 것은 허용하지만, 그 외 조건 위반은 크게 감점합니다.\n"),
+    "v4": dict(hide=True),
+}
+VARIANT = "v0"
+
+
+def system_for(v):
+    t = SYSTEM
+    if VARIANTS[v].get("hide"):
+        t = t.replace(HINT, "")
+    if VARIANTS[v].get("extra"):
+        t = t.replace("- 정확히 3개를", VARIANTS[v]["extra"] + "- 정확히 3개를")
+    return t
+
+
+def sdir():
+    return S31 if VARIANT == "v0" else S31 / VARIANT
+
+
 SCHEMA = {"type": "object", "properties": {"ranking": {"type": "array", "items": {"type": "string"}}}, "required": ["ranking"], "additionalProperties": False}
 
 
@@ -58,9 +82,17 @@ def render(d):
     return j.render_candidate(dict(d, strategy=(d.get("strategy") or "")[:STRAT_CHARS]))
 
 
+def shown(question, units):
+    units = list(units)
+    if VARIANTS[VARIANT].get("hide"):
+        import random; random.Random(question).shuffle(units)
+    return units
+
+
 def request_params(question, units, corpus):
+    units = shown(question, units)
     body = "\n\n".join(f"[{c}]\n{render(corpus[u])}" for c, u in zip(cids(len(units)), units))
-    return dict(model=MODEL, max_tokens=j.MAX_TOKENS, system=SYSTEM,
+    return dict(model=MODEL, max_tokens=j.MAX_TOKENS, system=system_for(VARIANT),
                 output_config={"effort": j.EFFORT, "format": {"type": "json_schema", "schema": SCHEMA}},
                 messages=[{"role": "user", "content": f"<질문>\n{question}\n</질문>\n\n<후보 상품>\n{body}\n</후보 상품>\n\n질문에 가장 잘 맞는 3개를 순서대로 고르세요."}])
 
@@ -102,8 +134,8 @@ def cmd_estimate(a):
 def cmd_submit(a):
     from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
     from anthropic.types.messages.batch_create_params import Request
-    S31.mkdir(parents=True, exist_ok=True)
-    st = S31 / "batch.json"
+    sdir().mkdir(parents=True, exist_ok=True)
+    st = sdir() / "batch.json"
     if st.exists():
         sys.exit("이미 제출한 배치가 있다: " + st.read_text()[:200])
     reqs, qids, cand, val = build()
@@ -113,7 +145,7 @@ def cmd_submit(a):
 
 
 def cmd_collect(a):
-    st = json.loads((S31 / "batch.json").read_text()); cl = j.client()
+    st = json.loads((sdir() / "batch.json").read_text()); cl = j.client()
     while True:
         info = cl.messages.batches.retrieve(st["id"]); rc = info.request_counts
         print(f"{st['id']}: {info.processing_status} 처리중 {rc.processing} 성공 {rc.succeeded} 오류 {rc.errored} 만료 {rc.expired}", flush=True)
@@ -131,7 +163,7 @@ def cmd_collect(a):
                              input_tokens=m.usage.input_tokens, output_tokens=m.usage.output_tokens))
         else:
             recs.append(dict(question_id=r.custom_id, status=r.result.type))
-    (S31 / "raw.jsonl").write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in recs) + "\n", encoding="utf-8")
+    (sdir() / "raw.jsonl").write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in recs) + "\n", encoding="utf-8")
     print(f"저장 {len(recs)}건: {sum(r['status'] == 'succeeded' for r in recs)}건 성공")
 
 
@@ -144,11 +176,11 @@ def cmd_eval(a):
     sys.path.insert(0, str(ROOT / "evaluation"))
     corpus, val, qids, cand = load()
     lab = judged_labels()
-    raw = {r["question_id"]: r for r in map(json.loads, (S31 / "raw.jsonl").read_text(encoding="utf-8").splitlines())}
+    raw = {r["question_id"]: r for r in map(json.loads, (sdir() / "raw.jsonl").read_text(encoding="utf-8").splitlines())}
     ids = cids()
     llm_top, bad = {}, 0
     for q in qids:
-        r, units = raw.get(q), cand[q][:K]
+        r, units = raw.get(q), shown(val[q]["question"], cand[q][:K])
         top = []
         try:
             for c in json.loads(r["text"])["ranking"]:
@@ -158,8 +190,9 @@ def cmd_eval(a):
             pass
         if len(top) < 3:
             bad += 1
-        llm_top[q] = (top + [u for u in units if u not in top])[:3]       # 모자라면 검색 순서로 채운다 (건수를 보고)
+        llm_top[q] = (top + [u for u in cand[q][:K] if u not in top])[:3]       # 모자라면 검색 순서로 채운다 (건수를 보고)
     ltr_top = {q: cand[q][:3] for q in qids}
+    print("변형:", VARIANT)
 
     def metrics(tops):
         o_n, o_r, a_p, a_n, unj = [], [], [], [], 0
@@ -189,10 +222,10 @@ def cmd_eval(a):
 
 
 def main():
-    ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("--variant", default="v0", choices=list(VARIANTS)); sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("estimate"); p.add_argument("--m", type=int, default=10)
     sp.add_parser("submit"); p = sp.add_parser("collect"); p.add_argument("--wait", action="store_true"); sp.add_parser("eval")
-    a = ap.parse_args(); globals()["cmd_" + a.cmd](a)
+    a = ap.parse_args(); globals()["VARIANT"] = a.variant; globals()["cmd_" + a.cmd](a)
 
 
 if __name__ == "__main__":
