@@ -176,3 +176,51 @@ scp -P $PORT root@$IP:/workspace/finmatch/experiments/out/finetune_ft-D*_report.
 python3 experiments/step6_embed_combine.py dev ft-C ft-D1 ft-D2 ft-D3      # dev 에서 비교 (δ 도 dev 로 선택)
 ```
 test는 보지 않습니다. 좋아지면 이후 순위 모델(11단계)에 넣어 dev 교차검증으로 한 번 더 확인합니다.
+
+
+# 거짓 부정 제거 파일럿: step29 (변형 D1 규칙 + D4 LLM)
+
+- **D1 rule**: 21단계 규칙 정제 (질문 조건을 모두 만족하고 정답과 속성이 같은 후보를 부정 예시에서 제외). API 비용 없음.
+- **D4 llm**: train 500문항의 상위 후보 5개를 Claude (Sonnet 5.5, 프롬프트 v2) 로 판정해 '적합' 을 부정 예시에서 제외 (`step29_llm_negatives.py`, 판정은 맥북에서 미리 끝내고 `denoise_llm.jsonl` 만 올린다).
+- 비교 기준은 **C** (dev 임베딩 단독 NDCG@3 0.289). 나머지 설정은 C 와 같다. D4 는 train 의 약 9% 만 정제하므로 차이가 작게 나올 수 있다.
+
+## A. 파드: 24GB GPU, PyTorch 템플릿, Container Disk 40GB, Volume 60GB. 접속 정보 `<IP>`, `<PORT>`.
+
+## B. 올리기 (맥북)
+```
+cd <finmatch 저장소 루트>
+export IP=<IP> PORT=<PORT>
+ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/splits,experiments/out/embeddings/bge-m3-ft,data/processed/v3}"
+
+scp -P $PORT evaluation/evaluation.py root@$IP:/workspace/finmatch/evaluation/
+scp -P $PORT experiments/step8_finetune.py experiments/step10_variants.py experiments/step21_denoise.py experiments/step7_aux_eval.py experiments/step4_types.py experiments/step4_type_map.json experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
+scp -P $PORT experiments/splits/train_ids.txt experiments/splits/dev_ids.txt root@$IP:/workspace/finmatch/experiments/splits/
+scp -P $PORT experiments/out/candidates_baseline_validation.jsonl experiments/out/denoise_llm.jsonl root@$IP:/workspace/finmatch/experiments/out/
+scp -P $PORT experiments/out/embeddings/bge-m3-ft/corpus.npy experiments/out/embeddings/bge-m3-ft/validation.npy root@$IP:/workspace/finmatch/experiments/out/embeddings/bge-m3-ft/
+scp -P $PORT data/processed/v3/corpus.jsonl data/processed/v3/validation.jsonl data/processed/v3/test.jsonl root@$IP:/workspace/finmatch/data/processed/v3/
+
+ssh -p $PORT root@$IP "find /workspace/finmatch -type f | sort"     # 파일 17개
+```
+
+## C. 실행 (파드 터미널, 변형당 약 35분)
+```
+cd /workspace/finmatch
+pip install -r experiments/requirements_pod.txt
+nohup python -u experiments/step10_variants.py --variants D1,D4 > d.log 2>&1 &
+tail -f d.log
+```
+- 로그의 `정제: 후보 N개 중 제외 M (...)` 줄을 변형마다 확인한다 (D1 은 약 31%, D4 는 1% 안팎이 정상).
+- OOM 이면 `--mini-batch 8` 을 붙인다.
+
+## D. 받기 (맥북)
+```
+for n in ft-D1 ft-D4; do scp -P $PORT -r root@$IP:/workspace/finmatch/experiments/out/embeddings/$n experiments/out/embeddings/ ; done
+scp -P $PORT "root@$IP:/workspace/finmatch/experiments/out/finetune_ft-D*_report.json" experiments/out/
+```
+받은 직후 파드를 **Stop 후 Terminate**.
+
+## E. 평가 (맥북)
+```
+python3 experiments/step6_embed_combine.py dev ft-C ft-D1 ft-D4        # 원래 라벨, dev 1,000
+```
+보강 라벨 (dev100) 비교는 후보 파일을 만든 뒤 `step28c_eval_augmented.py --tag dev100_sonnet_v2rule --cands ...` 로 본다.
