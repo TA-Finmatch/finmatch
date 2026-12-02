@@ -30,6 +30,8 @@ VARIANTS = {
     "D1": dict(base="nlpai-lab/KURE-v1", negatives=2, mine="bge-m3-ft", epochs=3, corpus_pairs="none", denoise="rule"),
     "D2": dict(base="nlpai-lab/KURE-v1", negatives=2, mine="bge-m3-ft", epochs=3, corpus_pairs="none", denoise="ce"),
     "D3": dict(base="nlpai-lab/KURE-v1", negatives=2, mine="bge-m3-ft", epochs=3, corpus_pairs="none", denoise="both"),
+    # 29단계 파일럿: train 500문항 상위 후보 5개를 Claude (Sonnet, 프롬프트 v2) 로 판정해 '적합' 을 부정 예시에서 뺀다
+    "D4": dict(base="nlpai-lab/KURE-v1", negatives=2, mine="bge-m3-ft", epochs=3, corpus_pairs="none", denoise="llm"),
 }
 
 

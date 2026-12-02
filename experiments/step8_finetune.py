@@ -159,10 +159,15 @@ def build_triplets(a, corpus, train_q, val=None):
         import step21_denoise as s21
         assert not getattr(a, "final", False), "정제는 아직 train 5,400개 실험 전용이다 (--final 과 같이 쓰지 않는다)"
         rule = s21.Rule(corpus)
-        ce = {}
+        ce, llm = {}, {}
+        if mode == "llm":                                # 29단계: Claude 판정 (step29_llm_negatives.py) 이 drop 라벨로 본 후보
+            dl = set(a.llm_drop.split(","))
+            for r in read_jsonl(Path(a.llm_labels)):
+                llm[(r["question_id"], r["unit_id"])] = r["label"] in dl
+            print(f"LLM 판정 {len(llm)}쌍 읽음, 제외 라벨 {sorted(dl)} (판정 안 된 쌍은 그대로 둔다)")
         if mode in ("ce", "both"):
             ce = {r["question_id"]: r["scores"] for r in read_jsonl(Path(a.ce_scores))}
-        stat = dict(n=0, rule=0, ce=0, drop=0, noscore=0)
+        stat = dict(n=0, rule=0, ce=0, llm=0, drop=0, noscore=0)
 
         def drop(q, u):
             stat["n"] += 1
@@ -175,8 +180,9 @@ def build_triplets(a, corpus, train_q, val=None):
                     c = sc[u] >= min(gs) - a.ce_margin
                 else:
                     stat["noscore"] += 1
-            stat["rule"] += r; stat["ce"] += c; stat["drop"] += (r or c)
-            return r or c
+            l = mode == "llm" and llm.get((q["question_id"], u), False)
+            stat["rule"] += r; stat["ce"] += c; stat["llm"] += l; stat["drop"] += (r or c or l)
+            return r or c or l
         print(f"오답 정제 모드 {mode} (CE margin {a.ce_margin})")
     rows = []
     for q in train_q:
@@ -208,7 +214,7 @@ def build_triplets(a, corpus, train_q, val=None):
             rows.append((q["question"], text[g], negs))
     n_q = len(rows)
     if drop is not None:
-        print(f"정제: 후보 {stat['n']}개 중 제외 {stat['drop']} ({stat['drop'] / max(stat['n'], 1):.1%}; rule {stat['rule']}, ce {stat['ce']}, 점수 없음 {stat['noscore']})")
+        print(f"정제: 후보 {stat['n']}개 중 제외 {stat['drop']} ({stat['drop'] / max(stat['n'], 1):.1%}; rule {stat['rule']}, ce {stat['ce']}, llm {stat['llm']}, 점수 없음 {stat['noscore']})")
     if getattr(a, "corpus_pairs", "none") != "none":
         ex = extra_pairs(a, corpus, rng, by_type)
         rows += [(x, p, [text[n] for n in ns]) for x, p, ns in ex]
@@ -252,7 +258,9 @@ def main():
     ap.add_argument("--mine", default=None, metavar="이름", help="이 임베딩(out/embeddings/<이름>)의 상위 후보에서 어려운 부정 예시를 뽑는다 (기준선 후보와 번갈아)")
     ap.add_argument("--corpus-pairs", default="none", choices=["none", "name", "attr", "both"], help="코퍼스 자기지도 쌍 추가: 상품명→글, 속성 나열→글")
     ap.add_argument("--final", action="store_true", help="최종 모델: validation 6,400개 전부로 --epochs 만큼 학습 (dev 점검 없음, test 는 쓰지 않음)")
-    ap.add_argument("--denoise", default="none", choices=["none", "rule", "ce", "both"], help="오답 정제: 정답 같은 후보를 부정 예시에서 뺀다 (step21_denoise.py)")
+    ap.add_argument("--denoise", default="none", choices=["none", "rule", "ce", "both", "llm"], help="오답 정제: 정답 같은 후보를 부정 예시에서 뺀다 (step21_denoise.py, llm 은 step29)")
+    ap.add_argument("--llm-labels", default=str(OUT / "denoise_llm.jsonl"), help="LLM 판정 파일 (denoise llm)")
+    ap.add_argument("--llm-drop", default="적합", help="부정 예시에서 뺄 LLM 라벨 (쉼표로 여러 개, 예: 적합,애매)")
     ap.add_argument("--ce-scores", default=str(OUT / "denoise_ce.jsonl"), help="cross-encoder 점수 파일 (denoise ce/both)")
     ap.add_argument("--ce-margin", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=0)
