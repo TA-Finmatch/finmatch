@@ -39,8 +39,15 @@ upload)
   ;;
 start)
   extra=""; [[ -n ${MINI_BATCH:-} ]] && extra="--mini-batch $MINI_BATCH"
-  "${SSH[@]}" "cd $REMOTE && pip install -q -r experiments/requirements_pod.txt && nvidia-smi --query-gpu=name,memory.total --format=csv,noheader && \
-    nohup python -u experiments/step10_variants.py --variants $VARIANTS $extra > d29.log 2>&1 & echo 학습 시작: 변형 $VARIANTS, 로그 $REMOTE/d29.log"
+  # 시스템 파이썬이 pip 설치를 막는 이미지 (PEP 668) 가 있어서 가상환경을 쓴다. 템플릿에 torch 가 있으면 그대로 쓰도록 --system-site-packages.
+  "${SSH[@]}" "set -e; cd $REMOTE
+    [ -x .venv/bin/python ] || python3 -m venv --system-site-packages .venv
+    .venv/bin/pip install -q -U pip
+    .venv/bin/pip install -q -r experiments/requirements_pod.txt
+    .venv/bin/python -c 'import torch; assert torch.cuda.is_available(), \"CUDA 를 못 찾음\"; print(\"torch\", torch.__version__, torch.cuda.get_device_name(0))'
+    nohup .venv/bin/python -u experiments/step10_variants.py --variants $VARIANTS $extra > d29.log 2>&1 &
+    sleep 20; echo '--- 로그 첫 줄 ---'; head -5 d29.log
+    echo 학습 시작: 변형 $VARIANTS, 로그 $REMOTE/d29.log"
   echo "진행 확인: bash experiments/run_step29_runpod.sh status $IP $PORT"
   ;;
 status)
