@@ -1,3 +1,5 @@
+> 2026-12 정리: 효과가 없던 시도의 스크립트는 `experiments/archive/` 로 옮겼다 (step9, step21 등). 아래 명령은 그 경로에 맞춰 고쳤다. step28c, step29 는 저장소에서 뺐고 git 이력에만 있다.
+
 
 ---
 
@@ -15,10 +17,11 @@
 ```
 cd /Users/hyewon/Documents/ChatGPT/finmatch
 export IP=<IP> PORT=<PORT>
-ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/splits,experiments/out,data/processed/v3}"
+ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/archive,experiments/splits,experiments/out,data/processed/v3}"
 
 scp -P $PORT evaluation/evaluation.py root@$IP:/workspace/finmatch/evaluation/
-scp -P $PORT experiments/step9_rerank.py experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
+scp -P $PORT experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
+scp -P $PORT experiments/archive/step9_rerank.py root@$IP:/workspace/finmatch/experiments/archive/
 scp -P $PORT experiments/splits/train_ids.txt experiments/splits/dev_ids.txt root@$IP:/workspace/finmatch/experiments/splits/
 scp -P $PORT experiments/out/rerank_train_cands.jsonl experiments/out/candidates_step6_dev.jsonl experiments/out/candidates_step6_test.jsonl root@$IP:/workspace/finmatch/experiments/out/
 scp -P $PORT data/processed/v3/corpus.jsonl data/processed/v3/validation.jsonl data/processed/v3/test.jsonl root@$IP:/workspace/finmatch/data/processed/v3/
@@ -30,7 +33,7 @@ ssh -p $PORT root@$IP "find /workspace/finmatch -type f | sort"      # 위 10~12
 ```
 cd /workspace/finmatch
 pip install -r experiments/requirements_pod.txt
-nohup python -u experiments/step9_rerank.py train --name rr-v2m3 > rr.log 2>&1 &
+nohup python -u experiments/archive/step9_rerank.py train --name rr-v2m3 > rr.log 2>&1 &
 tail -f rr.log          # Ctrl-C 로 빠져나와도 학습은 계속됩니다
 ```
 - 처음에 `[학습 전] dev ...` 줄과 "상한" 문장이 나옵니다. 그 뒤 `step N/...` 줄이 20 step마다 나옵니다.
@@ -49,7 +52,7 @@ scp -P $PORT root@$IP:/workspace/finmatch/experiments/out/rerank_rr-v2m3_report.
 
 ## E. 평가 (맥북, GPU 불필요)
 ```
-python3 experiments/step9_rerank.py eval --name rr-v2m3
+python3 experiments/archive/step9_rerank.py eval --name rr-v2m3
 ```
 dev 1,000개에서 1차 점수와 재순위화 점수를 섞는 비율 w를 고르고, test를 그 w로 채점합니다(1차/재순위화만/선택 w 비교, seen/unseen 포함).
 
@@ -69,7 +72,7 @@ dev 1,000개에서 1차 점수와 재순위화 점수를 섞는 비율 w를 고�
 ```
 cd /Users/hyewon/Documents/ChatGPT/finmatch
 export IP=<IP> PORT=<PORT>
-ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/splits,experiments/out/embeddings/bge-m3-ft,data/processed/v3}"
+ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/archive,experiments/splits,experiments/out/embeddings/bge-m3-ft,data/processed/v3}"
 
 scp -P $PORT evaluation/evaluation.py root@$IP:/workspace/finmatch/evaluation/
 scp -P $PORT experiments/step8_finetune.py experiments/step10_variants.py experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
@@ -134,10 +137,11 @@ dev에서 고른 δ를 그대로 쓰고 임베딩만 교체합니다. 최종 모
 ```
 cd /Users/hyewon/Documents/ChatGPT/finmatch
 export IP=<IP> PORT=<PORT>
-ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/splits,experiments/out/embeddings/bge-m3-ft,data/processed/v3}"
+ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/archive,experiments/splits,experiments/out/embeddings/bge-m3-ft,data/processed/v3}"
 
 scp -P $PORT evaluation/evaluation.py root@$IP:/workspace/finmatch/evaluation/
-scp -P $PORT experiments/step8_finetune.py experiments/step10_variants.py experiments/step21_denoise.py experiments/step7_aux_eval.py experiments/step4_types.py experiments/step4_type_map.json experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
+scp -P $PORT experiments/step8_finetune.py experiments/step10_variants.py experiments/step7_aux_eval.py experiments/step4_types.py experiments/step4_type_map.json experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
+scp -P $PORT experiments/archive/step21_denoise.py root@$IP:/workspace/finmatch/experiments/archive/
 scp -P $PORT experiments/splits/train_ids.txt experiments/splits/dev_ids.txt root@$IP:/workspace/finmatch/experiments/splits/
 scp -P $PORT experiments/out/candidates_baseline_validation.jsonl experiments/out/denoise_pools.jsonl root@$IP:/workspace/finmatch/experiments/out/
 scp -P $PORT experiments/out/embeddings/bge-m3-ft/corpus.npy experiments/out/embeddings/bge-m3-ft/validation.npy root@$IP:/workspace/finmatch/experiments/out/embeddings/bge-m3-ft/
@@ -151,10 +155,10 @@ ssh -p $PORT root@$IP "find /workspace/finmatch -type f | sort"     # 파일 17�
 cd /workspace/finmatch
 pip install -r experiments/requirements_pod.txt
 # 1) cross-encoder 점수 (질문 5,400개 x 후보 약 57개, 추정 20~40분, 중간에 끊겨도 다시 실행하면 이어서 함)
-nohup python -u experiments/step21_denoise.py score > score.log 2>&1 &
+nohup python -u experiments/archive/step21_denoise.py score > score.log 2>&1 &
 tail -f score.log          # "완료 → denoise_ce.jsonl" 이 나올 때까지
 # 2) 점검: 정답이 후보보다 높게 매겨지는지(AUC)와 제외 비율
-python experiments/step21_denoise.py stats
+python experiments/archive/step21_denoise.py stats
 # 3) 학습 (변형당 약 30~40분 추정, 합 약 2시간)
 nohup python -u experiments/step10_variants.py --variants D1,D2,D3 > d.log 2>&1 &
 tail -f d.log
@@ -181,7 +185,7 @@ test는 보지 않습니다. 좋아지면 이후 순위 모델(11단계)에 넣�
 # 거짓 부정 제거 파일럿: step29 (변형 D1 규칙 + D4 LLM)
 
 - **D1 rule**: 21단계 규칙 정제 (질문 조건을 모두 만족하고 정답과 속성이 같은 후보를 부정 예시에서 제외). API 비용 없음.
-- **D4 llm**: train 500문항의 상위 후보 5개를 Claude (Sonnet 5.5, 프롬프트 v2) 로 판정해 '적합' 을 부정 예시에서 제외 (`step29_llm_negatives.py`, 판정은 맥북에서 미리 끝내고 `denoise_llm.jsonl` 만 올린다).
+- **D4 llm**: train 500문항의 상위 후보 5개를 Claude (Sonnet 5.5, 프롬프트 v2) 로 판정해 '적합' 을 부정 예시에서 제외 (`step29_llm_negatives.py`, 지금은 git 이력에만 있음, 판정은 맥북에서 미리 끝내고 `denoise_llm.jsonl` 만 올린다).
 - 비교 기준은 **C** (dev 임베딩 단독 NDCG@3 0.289). 나머지 설정은 C 와 같다. D4 는 train 의 약 9% 만 정제하므로 차이가 작게 나올 수 있다.
 
 ## A. 파드: 24GB GPU, PyTorch 템플릿, Container Disk 40GB, Volume 60GB. 접속 정보 `<IP>`, `<PORT>`.
@@ -190,10 +194,11 @@ test는 보지 않습니다. 좋아지면 이후 순위 모델(11단계)에 넣�
 ```
 cd <finmatch 저장소 루트>
 export IP=<IP> PORT=<PORT>
-ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/splits,experiments/out/embeddings/bge-m3-ft,data/processed/v3}"
+ssh -p $PORT root@$IP "mkdir -p /workspace/finmatch/{evaluation,experiments/archive,experiments/splits,experiments/out/embeddings/bge-m3-ft,data/processed/v3}"
 
 scp -P $PORT evaluation/evaluation.py root@$IP:/workspace/finmatch/evaluation/
-scp -P $PORT experiments/step8_finetune.py experiments/step10_variants.py experiments/step21_denoise.py experiments/step7_aux_eval.py experiments/step4_types.py experiments/step4_type_map.json experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
+scp -P $PORT experiments/step8_finetune.py experiments/step10_variants.py experiments/step7_aux_eval.py experiments/step4_types.py experiments/step4_type_map.json experiments/requirements_pod.txt root@$IP:/workspace/finmatch/experiments/
+scp -P $PORT experiments/archive/step21_denoise.py root@$IP:/workspace/finmatch/experiments/archive/
 scp -P $PORT experiments/splits/train_ids.txt experiments/splits/dev_ids.txt root@$IP:/workspace/finmatch/experiments/splits/
 scp -P $PORT experiments/out/candidates_baseline_validation.jsonl experiments/out/denoise_llm.jsonl root@$IP:/workspace/finmatch/experiments/out/
 scp -P $PORT experiments/out/embeddings/bge-m3-ft/corpus.npy experiments/out/embeddings/bge-m3-ft/validation.npy root@$IP:/workspace/finmatch/experiments/out/embeddings/bge-m3-ft/
@@ -223,4 +228,4 @@ scp -P $PORT "root@$IP:/workspace/finmatch/experiments/out/finetune_ft-D*_report
 ```
 python3 experiments/step6_embed_combine.py dev ft-C ft-D1 ft-D4        # 원래 라벨, dev 1,000
 ```
-보강 라벨 (dev100) 비교는 후보 파일을 만든 뒤 `step28c_eval_augmented.py --tag dev100_sonnet_v2rule --cands ...` 로 본다.
+보강 라벨 (dev100) 비교는 후보 파일을 만든 뒤 (git 이력에만 있음) `step28c_eval_augmented.py --tag dev100_sonnet_v2rule --cands ...` 로 본다.

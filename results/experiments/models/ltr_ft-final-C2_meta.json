@@ -1,0 +1,61 @@
+{
+  "emb": "ft-final-C2",
+  "params": {
+    "num_leaves": 7,
+    "learning_rate": 0.05,
+    "min_data_in_leaf": 50,
+    "feature_fraction": 0.8,
+    "lambda_l2": 10.0
+  },
+  "rounds": 300,
+  "recipe": {
+    "base": "orig",
+    "lam": 1.0,
+    "exp_src": "needs",
+    "beta": 1.0,
+    "delta": {
+      "ft-C": 4.0
+    }
+  },
+  "n_candidates": 100,
+  "features": [
+    "s0",
+    "s0_rank",
+    "s0_gap",
+    "tfidf",
+    "tfidf_rank",
+    "tfidf_gap",
+    "fus",
+    "fus_rank",
+    "fus_gap",
+    "type",
+    "type_rank",
+    "type_gap",
+    "emb",
+    "emb_rank",
+    "emb_gap",
+    "embmm",
+    "embmm_rank",
+    "embmm_gap",
+    "pop",
+    "fund_pop",
+    "p_type",
+    "p_risk",
+    "risk_dist",
+    "pt",
+    "risk",
+    "acct",
+    "tax",
+    "nomat",
+    "lump",
+    "nprod",
+    "same_fund_top10",
+    "type_share_top10",
+    "risk_share_top10"
+  ],
+  "n_train_questions": 6400,
+  "n_rows": 640000,
+  "n_positive": 12542,
+  "fold_seed": 1,
+  "created": "2026-12-04 20:53:52"
+}

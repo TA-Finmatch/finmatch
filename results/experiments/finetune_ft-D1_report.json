@@ -1,0 +1,69 @@
+{
+  "name": "ft-D1",
+  "base": "nlpai-lab/KURE-v1",
+  "args": {
+    "base": "nlpai-lab/KURE-v1",
+    "name": "ft-D1",
+    "max_len": 512,
+    "epochs": 3,
+    "batch_size": 64,
+    "mini_batch": 16,
+    "lr": 1e-05,
+    "negatives": 2,
+    "hn_top": 30,
+    "eval_batch": 64,
+    "train_embeddings": false,
+    "mine": "bge-m3-ft",
+    "corpus_pairs": "none",
+    "final": false,
+    "denoise": "rule",
+    "llm_labels": "/workspace/finmatch/experiments/out/denoise_llm.jsonl",
+    "llm_drop": "적합",
+    "ce_scores": "/workspace/finmatch/experiments/out/denoise_ce.jsonl",
+    "ce_margin": 0.0,
+    "seed": 0,
+    "smoke": false,
+    "make_tiny": null
+  },
+  "n_train_questions": 5400,
+  "n_pairs": 12072,
+  "n_dev": 1000,
+  "history": [
+    {
+      "epoch": 0,
+      "R@3": 0.01583333333333333,
+      "NDCG@3": 0.014788490715758752,
+      "R@100": 0.1628333333333333
+    },
+    {
+      "epoch": 1,
+      "R@3": 0.2401666666666667,
+      "NDCG@3": 0.24234836899458576,
+      "R@100": 0.7873333333333332
+    },
+    {
+      "epoch": 2,
+      "R@3": 0.2793333333333333,
+      "NDCG@3": 0.27864445090555157,
+      "R@100": 0.8156666666666667
+    },
+    {
+      "epoch": 3,
+      "R@3": 0.2786666666666666,
+      "NDCG@3": 0.2792728951276149,
+      "R@100": 0.8228333333333333
+    }
+  ],
+  "best": {
+    "epoch": 3,
+    "R@3": 0.2786666666666666,
+    "NDCG@3": 0.2792728951276149,
+    "R@100": 0.8228333333333333
+  },
+  "zero_shot": {
+    "R@3": 0.01583333333333333,
+    "NDCG@3": 0.014788490715758752,
+    "R@100": 0.1628333333333333
+  },
+  "train_seconds": 4053
+}

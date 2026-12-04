@@ -156,6 +156,7 @@ def build_triplets(a, corpus, train_q, val=None):
     mode = getattr(a, "denoise", "none")
     drop = None
     if mode != "none":                                   # 오답 정제 (RocketQA 방식): 정답 같은 후보를 부정 예시에서 뺀다
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "archive"))  # 오답 정제 코드는 archive/ 에 있다
         import step21_denoise as s21
         assert not getattr(a, "final", False), "정제는 아직 train 5,400개 실험 전용이다 (--final 과 같이 쓰지 않는다)"
         rule = s21.Rule(corpus)

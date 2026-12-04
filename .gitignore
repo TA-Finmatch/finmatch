@@ -15,3 +15,14 @@ scratch/
 diagnostics/out/
 experiments/out/
 .DS_Store
+
+# 큰 산출물 (코드로 다시 만들 수 있음)
+*.npy
+*.npz
+*.pkl
+*.log
+*.safetensors
+experiments/data_cot/
+experiments/archive/__pycache__/
+results/**/*predictions*.jsonl
+.vscode/
