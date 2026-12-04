@@ -1,0 +1,64 @@
+{
+  "name": "ft-C",
+  "base": "nlpai-lab/KURE-v1",
+  "args": {
+    "base": "nlpai-lab/KURE-v1",
+    "name": "ft-C",
+    "max_len": 512,
+    "epochs": 3,
+    "batch_size": 64,
+    "mini_batch": 16,
+    "lr": 1e-05,
+    "negatives": 2,
+    "hn_top": 30,
+    "eval_batch": 64,
+    "train_embeddings": false,
+    "mine": "bge-m3-ft",
+    "corpus_pairs": "none",
+    "final": false,
+    "seed": 0,
+    "smoke": false,
+    "make_tiny": null
+  },
+  "n_train_questions": 5400,
+  "n_pairs": 12072,
+  "n_dev": 1000,
+  "history": [
+    {
+      "epoch": 0,
+      "R@3": 0.01583333333333333,
+      "NDCG@3": 0.014788490715758752,
+      "R@100": 0.1628333333333333
+    },
+    {
+      "epoch": 1,
+      "R@3": 0.25283333333333335,
+      "NDCG@3": 0.2532309868515003,
+      "R@100": 0.8155
+    },
+    {
+      "epoch": 2,
+      "R@3": 0.2826666666666666,
+      "NDCG@3": 0.2833282666214069,
+      "R@100": 0.8403333333333333
+    },
+    {
+      "epoch": 3,
+      "R@3": 0.288,
+      "NDCG@3": 0.28873586094521,
+      "R@100": 0.8466666666666668
+    }
+  ],
+  "best": {
+    "epoch": 3,
+    "R@3": 0.288,
+    "NDCG@3": 0.28873586094521,
+    "R@100": 0.8466666666666668
+  },
+  "zero_shot": {
+    "R@3": 0.01583333333333333,
+    "NDCG@3": 0.014788490715758752,
+    "R@100": 0.1628333333333333
+  },
+  "train_seconds": 2015
+}

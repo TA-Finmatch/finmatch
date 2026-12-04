@@ -12,6 +12,12 @@ kiwipiepy==0.22.2
 # TF-IDF, topic models, similarity search, and evaluation
 scikit-learn==1.9.1
 
+# LambdaMART reranker (experiments/step12_ltr.py, step35_ltr_save.py)
+lightgbm==4.6.0
+
+# LLM judging / reranking attempts (experiments/archive/step28, step31)
+anthropic==0.125.0
+
 # Word2Vec, FastText, and topic models
 gensim==4.4.0
 

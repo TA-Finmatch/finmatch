@@ -1,0 +1,33 @@
+﻿model,split,key_settings,query_type,n_questions,precision3,recall3,ndcg3
+TF-IDF (baseline),validation,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",ALL,6400,0.07328125,0.10424479166666666,0.10254888836569187
+TF-IDF (baseline),validation,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",고객특성 강조형,2228,0.10442848593656492,0.14818970676241772,0.14604074621339488
+TF-IDF (baseline),validation,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",상품 비교 추천형,1908,0.01642208245981831,0.02437106918238994,0.02288712438440306
+TF-IDF (baseline),validation,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",투자성향 및 조건기반형,2264,0.09054770318021202,0.12831272084805653,0.12688404136552256
+TF-IDF (baseline),test,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",ALL,801,0.08447773616312941,0.08655846858094049,0.09448664561717528
+TF-IDF (baseline),test,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",고객특성 강조형,279,0.11469534050179211,0.1170848267622461,0.12410904920970763
+TF-IDF (baseline),test,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",상품 비교 추천형,239,0.016736401673640166,0.01743375174337517,0.02006146018955151
+TF-IDF (baseline),test,"shared Kiwi tokenizer, ngram=(1, 1), sublinear_tf=False, max_df=0.5, min_df=2",투자성향 및 조건기반형,283,0.11189634864546524,0.11484098939929328,0.1281367117475129
+LSA,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",ALL,6400,0.07390625,0.10440104166666667,0.10283242870594864
+LSA,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",고객특성 강조형,2228,0.1075703171753441,0.15170556552962297,0.15103058624980906
+LSA,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",상품 비교 추천형,1908,0.017470300489168412,0.025593990216631727,0.02374756555778162
+LSA,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",투자성향 및 조건기반형,2264,0.08833922261484099,0.12426383981154299,0.12204993041927976
+LSA,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",ALL,801,0.08863920099875156,0.09134415314190594,0.09827205660299336
+LSA,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",고객특성 강조형,279,0.1230585424133811,0.1266427718040621,0.13548022366012766
+LSA,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",상품 비교 추천형,239,0.02092050209205021,0.02092050209205021,0.021177583882654755
+LSA,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=True, max_df=1.0, min_df=2, dims=1500, similarity=cosine",투자성향 및 조건기반형,283,0.11189634864546524,0.11601884570082448,0.12669785296772998
+LDA,validation,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",ALL,6400,0.009583333333333333,0.013671875,0.012346631152151994
+LDA,validation,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",고객특성 강조형,2228,0.013165769000598444,0.01892579293836026,0.017558501390865358
+LDA,validation,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",상품 비교 추천형,1908,0.00296995108315863,0.004280223619846261,0.00386714246842457
+LDA,validation,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",투자성향 및 조건기반형,2264,0.01163133097762073,0.016416372202591283,0.01436377669839694
+LDA,test,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",ALL,801,0.010403662089055346,0.010819808572617561,0.011146149521384081
+LDA,test,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",고객특성 강조형,279,0.013142174432497013,0.013739545997610512,0.013533520868836866
+LDA,test,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",상품 비교 추천형,239,0.0041841004184100415,0.0041841004184100415,0.003716509342667764
+LDA,test,"shared Kiwi tokenizer, ngram=(1, 1), Count, max_df=0.5, min_df=2, topics=100, max_iter=50, similarity=hellinger",투자성향 및 조건기반형,283,0.012956419316843345,0.01354534746760895,0.015067023714931333
+NMF,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",ALL,6400,0.02317708333333333,0.03234375,0.0308066017814937
+NMF,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",고객특성 강조형,2228,0.03381208856971873,0.04742669060442849,0.04485990567620582
+NMF,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",상품 비교 추천형,1908,0.008560447239692522,0.011705101327742837,0.010870191669049914
+NMF,validation,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",투자성향 및 조건기반형,2264,0.025029446407538278,0.03489399293286219,0.033778293220152765
+NMF,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",ALL,801,0.028297960882230543,0.02933832709113608,0.030767318662941384
+NMF,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",고객특성 강조형,279,0.03942652329749104,0.04121863799283154,0.044337501262629454
+NMF,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",상품 비교 추천형,239,0.006973500697350069,0.007670850767085077,0.007509158934321385
+NMF,test,"shared Kiwi tokenizer, ngram=(1, 1), TF-IDF sublinear_tf=False, max_df=1.0, min_df=2, topics=100, similarity=cosine",투자성향 및 조건기반형,283,0.0353356890459364,0.035924617196702,0.03703099085314353
