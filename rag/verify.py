@@ -79,6 +79,8 @@ def verify(answer, top):
     rep["not_mentioned"] = [t["unit_id"] for t in top if t["unit_id"] not in mentioned]
     if a.get("has_suitable") and not recs:
         a["has_suitable"] = False                   # 추천이 전부 지워졌으면 '맞는 상품 없음' 으로
+    if not recs:
+        a["common_cautions"] = []                   # 추천이 없으면 고객이 보지 않은 상품의 주의점이 섞이지 않게 비운다
     rep["ok"] = not rep["unknown_ids"]
     notices = [RISK_NOTICE]
     high = sorted({r["risk_grade"] for r in recs if r.get("risk_grade") in (1, 2)})
@@ -104,7 +106,7 @@ def render(a):
             if r["caution"]:
                 lines.append(f"   - 확인할 점: {r['caution']}")
             lines.append("")
-    else:
+    elif not a.get("headline", "").strip():          # headline 이 이미 '없다' 고 말하면 같은 문장을 반복하지 않는다
         lines += ["찾아본 상품 중에는 말씀하신 조건에 맞는 상품이 없었어요.", ""]
     for c in a.get("common_cautions", []):
         if c:
