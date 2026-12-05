@@ -26,3 +26,4 @@ experiments/data_cot/
 experiments/archive/__pycache__/
 results/**/*predictions*.jsonl
 .vscode/
+rag/outputs/
