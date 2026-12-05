@@ -71,6 +71,46 @@ class Prior:
         return P
 
 
+class CachedComponents(s5.Components):
+    """s5.Components 와 같은 점수를 내되, 질문과 상관없는 부분 (상품 글 TF-IDF, 질문 확장 TF-IDF, 상품별 학습 질문 목록) 은
+    Retriever 가 처음에 한 번 만든 것을 그대로 쓴다. 확장 재료가 학습 질문 6,400개 전부일 때만 쓴다."""
+
+    def __init__(self, base, tgt_qs, tgt_tokens):
+        self.D, self.fit_idx, self.tgt_qs, self.tgt_tokens = base.D, base.fit_idx, tgt_qs, tgt_tokens
+        tgt_ids = {q["question_id"] for q in tgt_qs}
+        assert base.fit_ids.isdisjoint(tgt_ids), "목표 질문이 확장/kNN 재료에 섞였다 (누수)"
+        self.fit_ids, self.tgt_ids, self.unit_qs = base.fit_ids, tgt_ids, base.unit_qs
+        self._vec, self._X, self._Xt, self._fusion = base._vec, base._X, base._Xt, base._fusion
+        self._c = {}
+
+    def orig(self, cfg_name="base"):
+        if cfg_name != "base":
+            return super().orig(cfg_name)
+        return self.get(("orig", "base"), lambda: (self._vec.transform(self.tgt_tokens) @ self._Xt).toarray().astype(np.float32))
+
+    def fusion(self, src):
+        if src not in self._fusion:
+            return super().fusion(src)
+        vec, X = self._fusion[src]
+        return self.get(("fusion", src), lambda: (vec.transform(self.tgt_tokens) @ X).toarray().astype(np.float32))
+
+
+class FitCache:
+    """학습 질문 전부를 확장 재료로 쓸 때의 질문 무관 재료를 한 번만 만든다 (s5.Components 와 같은 방식)."""
+
+    def __init__(self, D, fit_idx, fusion_srcs=("needs",)):
+        c = s5.Components(D, fit_idx, [], [])                      # 상품 글 TF-IDF 와 상품별 학습 질문 목록
+        self.D, self.fit_idx, self.fit_ids, self.unit_qs = D, c.fit_idx, c.fit_ids, c.unit_qs
+        self._vec, self._X = c._vec, c._X
+        self._Xt = c._X.T.tocsr()                                  # s5 는 질문마다 전치한다: 미리 바꿔 둔다
+        self._fusion = {}
+        for src in fusion_srcs:
+            tk = c._src_tokens(src)
+            docs = [[tk[i] for i in self.unit_qs.get(j, [])] for j in range(len(D.corpus))]
+            vec = s5.make_vec(s5.CFG)
+            self._fusion[src] = (vec, vec.fit_transform(docs).T.tocsr())
+
+
 class Retriever:
     def __init__(self, emb=DEFAULT_EMB, device=None, verbose=True):
         log = print if verbose else (lambda *a, **k: None)
@@ -89,6 +129,7 @@ class Retriever:
         self.E_val = np.load(EMB_DIR / emb / "validation.npy")
         self.test_pos = {q["question_id"]: i for i, q in enumerate(D.test)}
         self.val_pos = {q["question_id"]: i for i, q in enumerate(D.val)}
+        self.fit_cache = FitCache(D, self.allv)                 # 질문과 상관없는 TF-IDF·질문 확장 재료 (한 번만)
         self._encoder = None
         log(f"[검색] 준비 완료: 상품 {len(D.corpus)}개, 학습 질문 {len(D.val)}개, 임베딩 {emb}, LambdaMART 특징 {len(self.features)}개")
 
@@ -140,7 +181,10 @@ class Retriever:
                                             convert_to_numpy=True, show_progress_bar=False)
         tgt_ids = {q["question_id"] for q in qs}
         fit = [i for i in self.allv if D.val[i]["question_id"] not in tgt_ids]   # 학습 질문을 넣으면 그 질문은 재료에서 뺀다
-        C = s5.Components(D, fit, qs, toks)
+        if len(fit) == len(self.allv):
+            C = CachedComponents(self.fit_cache, qs, toks)          # 보통: 만들어 둔 재료를 그대로 쓴다
+        else:
+            C = s5.Components(D, fit, qs, toks)                     # 학습 질문이 섞이면 그 질문을 뺀 재료를 새로 만든다
         Pt, Pr = self.prior_t.predict(toks), self.prior_r.predict(toks)
         X, _, cand, names = s12.build(D, C, qs, (Q @ self.E_corpus.T).astype(np.float32), Pt, Pr, self.riskvals, self.A, K=n_cand)
         assert names == self.features, "특징 순서가 저장한 LambdaMART 와 다르다"
