@@ -2,12 +2,14 @@
 
 새 질문은 먼저 Haiku 5.5 로 분류한다 (route.py). 추천 요청이 아니면 (조건 부족 / 관계없는 말)
 검색과 답변 생성을 하지 않고 짧은 안내만 돌려준다. 데이터셋 질문 ID 와 --no-generate / --estimate 는 분류하지 않는다.
+대화 이어 가기: handle(질문, history=[...]) 로 이전 대화를 넘기면, 분류 단계가 대화 전체를 검색용 질문 한 문장으로 다시 쓰고
+그 문장으로 검색·답변한다. history 는 부르는 쪽 (웹, 대화형 모드) 이 들고 있고, history_turn(r) 로 이번 턴을 덧붙인다.
 
 사용 (저장소 루트에서, .venv 파이썬):
   python rag/pipeline.py "30대 직장인인데 세액공제 되는 연금 펀드 중 위험이 낮은 걸 추천해줘"
   python rag/pipeline.py --ids VA-06300 VA-06301        # 데이터셋 질문 ID (평가 질문 / 학습 질문)
   python rag/pipeline.py --file questions.txt           # 한 줄에 질문 하나
-  python rag/pipeline.py --interactive                  # 한 번 켜 두고 질문을 계속 입력 (빈 줄이나 q 로 끝)
+  python rag/pipeline.py --interactive                  # 한 번 켜 두고 대화를 이어 감 (새 대화: r, 끝: 빈 줄이나 q)
   옵션:
     --estimate      검색·문맥까지만 하고 Claude 호출 예상 비용만 계산 (입력 토큰은 count_tokens, 과금 없음)
     --no-generate   검색·문맥까지만 (API 를 부르지 않음, 입력 분류도 하지 않음)
@@ -64,22 +66,25 @@ class Pipeline:
         hi = sum(n_in) / 1e6 * pin + len(res) * EST_OUTPUT_TOKENS[1] / 1e6 * pout
         return dict(n=len(res), input_tokens=n_in, model=self.model, usd_low=round(lo, 4), usd_high=round(hi, 4))
 
-    def route(self, item):
+    def route(self, item, history=None):
         """새 질문 글만 분류한다. 데이터셋 질문 ID 는 None (분류하지 않음)."""
         if not isinstance(item, str) or item in self.retriever.test_pos or item in self.retriever.val_pos:
             return None
         t0 = time.time()
-        d = rt.classify(self.client(), item)
+        d = rt.classify(self.client(), item, history=history)
         d["route_s"] = round(time.time() - t0, 2)
         return d
 
-    def handle(self, item, generate=True):
-        """질문 하나를 끝까지: 분류 → (추천 요청이면) 검색 → 답변. 추천 요청이 아니면 안내만 담은 결과."""
-        ro = self.route(item) if generate else None
+    def handle(self, item, generate=True, history=None):
+        """질문 하나를 끝까지: 분류 → (추천 요청이면) 검색 → 답변. 추천 요청이 아니면 안내만 담은 결과.
+        history: 이전 대화 [{"role": "user" | "assistant", "text": ...}] (오래된 것부터). 있으면 다시 쓴 한 문장으로 검색한다."""
+        ro = self.route(item, history) if generate else None
         if ro and ro["category"] != "recommend":
-            return dict(kind="새 질문", question=item, route=ro, routed=True, text=ro["reply"],
+            return dict(kind="새 질문", input=item, question=item, route=ro, routed=True, text=ro["reply"],
                         cost_usd=ro["cost_usd"], timing=dict(route_s=ro["route_s"]))
-        r = self.retrieve([item])[0]
+        query = ro["query"] if (ro and history and ro.get("query")) else item
+        r = self.retrieve([query])[0]
+        r["input"] = item                            # 고객이 실제로 입력한 말 (question 은 검색·답변에 쓴 문장)
         if ro:
             r["route"] = ro
             r["timing"] = dict(route_s=ro["route_s"], **r["timing"])
@@ -107,6 +112,19 @@ class Pipeline:
         return [self.handle(it, generate) for it in items]
 
 
+def history_turn(r):
+    """이번 턴을 history 에 덧붙일 두 줄로. 답변은 길어서 첫 문장과 추천 상품 이름만 남긴다."""
+    user = dict(role="user", text=r.get("input", r["question"]))
+    if r.get("routed"):
+        return [user, dict(role="assistant", text=r["text"])]
+    a = r.get("answer")
+    if not a:
+        return [user]
+    names = [x["product_name"] for x in a.get("recommendations", [])]
+    said = a.get("headline", "") + (f" (추천: {', '.join(names)})" if names else " (맞는 상품 없음)")
+    return [user, dict(role="assistant", text=said.strip())]
+
+
 def slim(r):
     """저장용: 상품 전체 레코드 대신 ID·이름·점수만."""
     r = dict(r)
@@ -129,7 +147,9 @@ def route_line(ro):
 def show(r, generate):
     """P.handle 결과 하나를 출력한다. 반환: 이 질문의 API 비용."""
     print("\n" + "=" * 80)
-    print(f"[{r['kind']}] {r['question']}")
+    print(f"[{r['kind']}] {r.get('input', r['question'])}")
+    if r.get("input") and r["input"] != r["question"]:
+        print(f"  (대화를 합친 검색용 질문: {r['question']})")
     if r.get("routed"):
         print("-- 고객에게 보여줄 답변 --")
         print(r["text"])
@@ -165,9 +185,10 @@ def save(path, r):
 def interactive(P, generate):
     t = time.time()
     P.warm_up()
-    print(f"[준비] 임베딩 모델 불러옴 ({time.time() - t:.1f}초). 질문을 입력하세요. 빈 줄이나 q 를 입력하면 끝납니다.")
+    print(f"[준비] 임베딩 모델 불러옴 ({time.time() - t:.1f}초). 질문을 입력하세요. "
+          "앞 대화를 기억합니다. r 을 입력하면 새 대화, 빈 줄이나 q 를 입력하면 끝납니다.")
     path = OUT_DIR / f"run_{time.strftime('%Y%m%d_%H%M%S')}.jsonl"
-    total, n = 0.0, 0
+    total, n, history = 0.0, 0, []
     while True:
         try:
             q = input("\n질문> ").strip()
@@ -176,8 +197,13 @@ def interactive(P, generate):
             break
         if not q or q.lower() in ("q", "quit", "exit"):
             break
-        r = P.handle(q, generate)
+        if q.lower() in ("r", "reset"):
+            history = []
+            print("[새 대화] 앞 대화를 지웠어요.")
+            continue
+        r = P.handle(q, generate, history=history)
         total += show(r, generate)
+        history = (history + history_turn(r))[-2 * rt.MAX_TURNS:]
         save(path, r)
         n += 1
     if n:
