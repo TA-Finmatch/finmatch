@@ -3,7 +3,7 @@
 검증 (기록용, 고객 화면에는 나오지 않는다)
 1. 상품 ID: 답변 속 ID 가 검색된 상품 안에 있는지. 없으면 그 항목을 지우고 기록한다 (없는 상품 만들어내기 방지).
 2. 발췌: excerpt 가 그 상품의 투자전략 글에 실제로 있는지 (공백·기호를 무시한 부분 문자열). 없으면 화면에서 뺀다.
-3. 고객 문장에 상품 ID (U + 숫자 5자리) 가 남아 있으면 지우고 기록한다.
+3. 고객 문장에 상품 ID (U + 숫자 5자리) 가 남아 있으면 지우거나 '이 상품' 으로 바꾸고 기록한다 (strip_ids_text).
 후처리
 4. 상품명·클래스·속성 한 줄은 데이터에서 채운다 (모델이 쓴 이름을 쓰지 않는다).
 5. 위험 안내 문구를 붙인다. 추천 상품에 1~2등급이 있으면 한 줄을 더한다.
@@ -17,7 +17,34 @@ RISK_NOTICE = ("이 답변은 검색된 상품 정보만으로 만든 참고용 
                "펀드는 예금자보호법에 따라 보호되지 않는 실적배당상품으로, 운용 결과에 따라 원금 손실이 생길 수 있습니다. "
                "가입 전에 투자설명서와 집합투자규약을 확인하고, 판매회사에서 본인의 투자 성향에 맞는지 상담을 받으세요.")
 HIGH_RISK_NOTICE = "추천 상품 중 위험등급 {grades} 상품이 있어요. 가격 변동이 크고 손실 가능성이 높으니 감당할 수 있는 금액인지 확인하세요."
-ID_RE = re.compile(r"\s*\(?\[?\bU\d{5}\b\]?\)?")
+_ID = r"(?<![A-Za-z0-9])U\d{5}(?!\d)"             # 한글이 바로 붙어도 잡는다 (\b 는 한글을 글자로 봐서 놓쳤다). U123456 처럼 긴 번호는 아니다
+ID_RE = re.compile(r"\s*\(?\[?" + _ID + r"\]?\)?")  # 찾기용. 밖에서 ID_RE.sub("", s) 로 쓰면 예전처럼 지우기만 한다
+_BRACKET_RE = re.compile(r"(\s*)(?:\(\s*\[?" + _ID + r"\]?\s*\)|\[\s*" + _ID + r"\s*\])")
+# ID 뒤 조사. 띄어 썼으면 붙이고, '상품' 의 받침에 맞게 고친다 ('U00002는' → '이 상품은'). '이' 는 '이 상품' 과 헷갈려 뺐다
+_PARTICLE = r"(?:\s*(은|는|가|을|를|의|도|와|과|에|에서|으로|로|보다|만)(?![가-힣]))?"
+_JOSA = {"는": "은", "가": "이", "를": "을", "와": "과", "로": "으로"}
+_NOUN_ID_RE = re.compile(r"상품\s*" + _ID + _PARTICLE)
+_ID_NOUN_RE = re.compile(_ID + r"(?:\s+이)?\s*(?=상품)")
+_BARE_RE = re.compile(_ID + _PARTICLE)
+
+
+def _bracket(m):
+    prev = m.string[:m.start()].rstrip()[-1:]
+    nxt = m.string[m.end():m.end() + 1]
+    if (prev and prev not in ".!?") or not re.match(r"[가-힣]", nxt):
+        return ""                                   # '상품(U00003)은' 처럼 덧붙인 괄호는 앞 공백과 함께 지운다
+    return m.group(1) + "이 상품"                    # '[U00003]은 …' 처럼 괄호가 주어 자리면 바꾼다
+
+
+def strip_ids_text(text):
+    """고객 문장에서 상품 ID 를 없앤다. 괄호 속 ID 는 지우고, '상품U00003' 은 '상품', 'U00003 상품' 은 '이 상품',
+    그 밖의 ID 는 '이 상품' 으로 바꿔 뒤 조사를 살린다 ('U00003은' → '이 상품은')."""
+    if not text:
+        return text
+    text = _BRACKET_RE.sub(_bracket, text)
+    text = _NOUN_ID_RE.sub(lambda m: "상품" + _JOSA.get(m.group(1), m.group(1) or ""), text)
+    text = _ID_NOUN_RE.sub("이 ", text)
+    return _BARE_RE.sub(lambda m: "이 상품" + _JOSA.get(m.group(1), m.group(1) or ""), text)
 
 
 def _norm(s):
@@ -27,7 +54,7 @@ def _norm(s):
 def _strip_ids(text, rep, where):
     if text and ID_RE.search(text):
         rep["ids_in_text"].append(where)
-        return ID_RE.sub("", text).strip()
+        return strip_ids_text(text).strip()
     return text
 
 
