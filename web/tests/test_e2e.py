@@ -144,7 +144,45 @@ def test_chat_example_button_fake(fake_server, page):
     expect(page.locator(".msg.user")).to_have_count(1)
     assert sum(r["kind"] == "route" for r in fake_server.fake_requests()) == n_route   # 예시는 분류하지 않음
     assert page.evaluate("window.__trails").pop() == "retrieve generate"
+    # 예시 다음 이어 묻기: 분류 요청에 예시 턴이 history 로 들어간다
+    n_before = len(fake_server.fake_requests())
+    page.fill("#q", Q2)
+    page.press("#q", "Enter")
+    expect(page.locator(".msg.answer")).to_have_count(2, timeout=20_000)
+    route = [r for r in fake_server.fake_requests()[n_before:] if r["kind"] == "route"][-1]["content"]
+    assert "<history>" in route and "\n고객: " in route and "\n서비스: " in route
     no_id_in_dom(page)
+
+
+def test_demo_presenter_mode(fake_server, page):
+    page.goto(fake_server.url + "/")
+    page.click(".ptoggle")                                         # 발표자 모드 켜기
+    expect(page.locator("#picker")).to_be_visible()
+    items = page.locator("#picker-list li[data-qid]")
+    expect(items.first).to_be_visible()
+    items.nth(5).click()                                           # test 질문 하나 고르기 (질문 칸이 채워짐)
+    expect(page.locator("#q")).not_to_have_value("")
+    page.click("#go")
+    expect(page.locator(".ppanel")).to_contain_text("정답 상품")    # 정답 순위 요약 (발표자만)
+    expect(page.locator(".card .pmeta").first).to_be_visible()     # 점수 · 1단계 순위
+    expect(page.locator(".headline")).to_contain_text("시험용 가짜 답", timeout=20_000)
+    page.click(".more-btn")
+    expect(page.locator(".more-cards .card")).to_have_count(7)
+    page.reload()
+    expect(page.locator("#presenter")).to_be_checked()             # 브라우저에 기억
+    no_id_in_dom(page)
+
+
+def test_chat_reload_during_first_turn(fake_server, page):
+    page.goto(fake_server.url + "/chat")
+    page.fill("#q", Q1)
+    page.press("#q", "Enter")
+    expect(page.locator(".msg.progress")).to_be_visible()
+    page.wait_for_function("localStorage.getItem('finmatch.chat.conversation') !== null")
+    page.reload()                                                  # 첫 턴이 도는 중에 새로 고침
+    expect(page.locator(".msg.progress")).to_contain_text("답을 만들고 있어요")
+    expect(page.locator(".msg.answer .ccard")).to_have_count(2, timeout=20_000)
+    expect(page.locator(".msg.user")).to_have_count(1)
 
 
 def test_chat_example_from_cache_without_key(nokey_server, page):

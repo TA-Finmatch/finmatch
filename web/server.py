@@ -233,10 +233,13 @@ def chat_load(cid: str):
     if not cv.valid_id(cid):
         raise HTTPException(400, "대화 ID 모양이 잘못됐어요")
     conv = S["store"].load(cid)
+    pending = S["store"].pending(cid)
     if conv is None:
+        if pending is not None:                       # 첫 턴을 만드는 중 (아직 파일이 없음)
+            return send(dict(conversation_id=cid, turns=[], pending=pending))
         raise HTTPException(404, "대화를 찾지 못했어요")
     turns = [dict(user=t.get("user", ""), answer=t.get("answer") or {}) for t in conv["turns"]]
-    return send(dict(conversation_id=cid, turns=turns, pending=S["store"].pending(cid)))
+    return send(dict(conversation_id=cid, turns=turns, pending=pending))
 
 
 @app.post("/api/chat")

@@ -1,4 +1,4 @@
-"""실제 Claude 를 쓰는 짧은 확인 (돈이 든다. 두 턴에 약 $0.1 안팎). 기본으로는 건너뛴다.
+"""실제 Claude 를 쓰는 짧은 확인 (돈이 든다. 실제 비용은 끝에 서버 기록에서 찍는다). 기본으로는 건너뛴다.
 
 이미 떠 있는 서버 (키가 있는 서버) 에 대고 돈다. 이 시험이 서버를 띄우지 않는다.
   FINMATCH_REAL=1 FINMATCH_BASE_URL=http://127.0.0.1:8501 python -m pytest tests/test_real_smoke.py -s

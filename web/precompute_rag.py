@@ -13,6 +13,7 @@
 FINMATCH_FAKE_CLAUDE=1 이면 가짜 Claude 로 만든다 (시험용. 시험이 임시 저장본을 채울 때만 쓴다).
 """
 import argparse
+import os
 import sys
 import time
 
@@ -25,6 +26,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="API 를 부르지 않는다")
     a = ap.parse_args()
 
+    if rb.fake_enabled() and not os.environ.get("FINMATCH_RAG_CACHE"):
+        sys.exit("가짜 Claude (FINMATCH_FAKE_CLAUDE=1) 로는 진짜 저장본에 쓰지 않아요. FINMATCH_RAG_CACHE 로 임시 파일을 주세요.")
     if not a.dry_run and not rb.fake_enabled() and not rb.has_key():
         sys.exit("ANTHROPIC_API_KEY 가 없어요. 키를 넣고 다시 돌리거나, --dry-run 으로 확인만 하세요.")
 
