@@ -16,7 +16,8 @@
   <header class="nav">
     <div class="nav-in">
       <a class="logo" href="/" aria-label="finmatch 처음 화면">fin<i>match</i></a>
-      <nav class="navr"><span class="on">상품 찾기</span><span>서비스 소개</span></nav>
+      <!-- 화면 고르기 탭: 데모 모드 (질문 하나) · 챗봇 모드 (대화) -->
+      <nav class="navr tabs" aria-label="화면 고르기"><a class="on" href="/" aria-current="page">데모 모드</a><a href="/chat">챗봇 모드</a></nav>
     </div>
   </header>
 
@@ -78,6 +79,9 @@
         <p class="empty-s">맞는 상품을 먼저 보여 드리고, 왜 맞는지와 확인할 점을 이어서 정리해 드려요.</p>
       </div>
     </section>
+
+    <!-- 늘 보이는 위험 안내 한 줄 (빈 화면 · 찾는 중 · 결과 · 오류 어느 때나). 답변이 오면 결과 밑에 자세한 안내가 따로 붙는다 -->
+    <p class="risk-line" id="risk-line" role="note">참고용 안내이며 투자 권유가 아니에요. 펀드는 예금자보호 대상이 아니고 원금 손실이 생길 수 있어요.</p>
   </main>
 
   <footer class="foot">디자인: Wanted Design System (CC BY 4.0, wantedlab) 을 바탕으로 함</footer>
@@ -89,7 +93,8 @@
     <span class="sw" aria-hidden="true"></span>
   </label>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/common.js"></script>
+  <script src="/static/demo.js"></script>
 </body>
 
 </html>

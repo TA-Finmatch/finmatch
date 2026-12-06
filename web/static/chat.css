@@ -1,0 +1,106 @@
+/* finmatch 챗봇 모드 (/chat). 색 · 글자 단계 · 모서리 값은 app.css 의 :root 토큰을 그대로 쓴다. */
+
+.chat-page { min-height: 100vh; }
+.chat-wrap {
+  max-width: 800px; margin: 0 auto; padding: 0 32px;
+  min-height: calc(100vh - 64px); display: flex; flex-direction: column;
+}
+.chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 0 4px; }
+.chat-title { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -.4px; } /* Headline 1 */
+.linkbtn:disabled { color: var(--wds-label-assistive); cursor: default; background: var(--wds-bg-normal); }
+
+/* ---------- 대화 ---------- */
+.thread { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px 0 24px; }
+
+.msg { max-width: 82%; white-space: pre-wrap; font-size: 15px; line-height: 24px; animation: rise .24s ease-out both; }
+.msg.user {
+  align-self: flex-end; background: var(--wds-primary); color: var(--wds-on-primary);
+  padding: 10px 14px; border-radius: var(--wds-r-16) var(--wds-r-16) var(--wds-r-4) var(--wds-r-16);
+}
+.msg.bot {
+  align-self: flex-start; background: var(--wds-bg-normal); color: var(--wds-label-normal);
+  border: 1px solid var(--wds-line-normal); padding: 12px 16px;
+  border-radius: var(--wds-r-16) var(--wds-r-16) var(--wds-r-16) var(--wds-r-4);
+}
+.msg.bot.wide { max-width: 100%; width: 100%; white-space: normal; }
+.msg.bot.err { color: var(--wds-negative); }
+.msg.bot.err .linkbtn { margin-left: 8px; color: var(--wds-label-normal); }
+
+/* 기다리는 말풍선: 지금 단계 글 + 걸린 초 */
+.msg.progress { color: var(--wds-label-alternative); font-size: 14px; line-height: 20px; display: flex; align-items: center; gap: 8px; }
+.msg.progress .dots { display: inline-flex; gap: 3px; }
+.msg.progress .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--wds-primary); opacity: .3; animation: dot 1.2s infinite ease-in-out; }
+.msg.progress .dots i:nth-child(2) { animation-delay: .15s; }
+.msg.progress .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 40% { opacity: 1; transform: translateY(-2px); } }
+.msg.progress .sec { color: var(--wds-label-assistive); font-variant-numeric: tabular-nums; }
+
+/* 상품 답 말풍선 */
+.ans-head { margin: 0 0 12px; font-size: 15px; line-height: 24px; white-space: pre-wrap; }
+.ccards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.ccard {
+  background: var(--wds-bg-normal); border: 1px solid var(--wds-line-normal); border-top: 3px solid var(--wds-primary);
+  border-radius: var(--wds-r-14); padding: 12px 14px 8px;
+}
+.ccard .name { font-size: 15px; line-height: 22px; margin: 2px 0 8px; }
+.ccard .meter { margin-top: 10px; }
+.ccard .reason1 { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--wds-line-alternative); font-size: 13px; line-height: 20px; color: var(--wds-label-neutral); }
+.ccard .more-toggle { margin-top: 6px; }
+.ccard .detail ul { margin: 0; padding: 0 0 0 16px; }
+.ccard .detail li::marker { color: var(--wds-primary); }
+.ccard .detail .row.caution-row dd { color: var(--wds-label-normal); padding-left: 10px; border-left: 2px solid var(--wds-cautionary); }
+.ans-notes { margin-top: 12px; font-size: 12px; line-height: 18px; color: var(--wds-label-alternative); }
+.ans-notes ul { margin: 0; padding: 0; list-style: none; }
+.ans-notes li { display: flex; gap: 6px; padding: 2px 0; }
+.ans-notes li::before { content: "※"; flex: none; }
+.ans-notes .common li::before { content: "•"; color: var(--wds-cautionary); }
+.ans-notes .common { margin-bottom: 6px; color: var(--wds-label-neutral); font-size: 13px; }
+
+/* ---------- 첫 화면 (빈 대화) ---------- */
+.welcome { padding: 28px 0 8px; }
+.welcome .hello { margin: 0 0 4px; font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -.5px; }
+.welcome .hello-s { margin: 0 0 18px; color: var(--wds-label-alternative); }
+.welcome .ex-label { display: block; margin-bottom: 8px; }
+.exq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.exq button {
+  text-align: left; cursor: pointer; padding: 12px 14px; border-radius: var(--wds-r-12);
+  background: var(--wds-bg-normal); border: 1px solid var(--wds-line-normal); transition: background .15s, border-color .15s;
+}
+.exq button:hover { background: var(--wds-primary-subtle); border-color: var(--wds-primary); }
+.exq button:focus-visible { outline: 2px solid var(--wds-primary); outline-offset: 2px; }
+.exq button:disabled { cursor: default; opacity: .6; }
+.exq .t { display: block; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--wds-primary); margin-bottom: 2px; }
+.exq .q {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 13px; line-height: 19px; color: var(--wds-label-neutral);
+}
+
+/* ---------- 입력칸 (화면 아래에 붙음) ---------- */
+.composer { position: sticky; bottom: 0; z-index: 5; background: var(--wds-bg-alternative); padding: 10px 0 16px; }
+.cbox {
+  background: var(--wds-bg-normal); border: 1px solid var(--wds-line-normal); border-radius: var(--wds-r-14);
+  padding: 10px 14px 8px; box-shadow: var(--hero-float-shadow); transition: border-color .15s, box-shadow .15s;
+}
+.cbox:focus-within { border-color: var(--wds-primary); box-shadow: 0 0 0 3px var(--wds-primary-ring), var(--hero-float-shadow); }
+.cbox textarea {
+  display: block; width: 100%; border: 0; outline: 0; resize: none; background: transparent; padding: 0;
+  font-size: 15px; line-height: 24px; min-height: 24px; max-height: 30vh; overflow-y: auto;
+}
+.cbox textarea::placeholder { color: var(--wds-label-assistive); }
+.cbox-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.cbox-row button {
+  flex: none; margin-left: auto; height: 36px; padding: 0 16px; border: 0; border-radius: var(--wds-r-10);
+  background: var(--wds-primary); color: var(--wds-on-primary); font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer;
+}
+.cbox-row button:hover { background: var(--wds-primary-strong); }
+.cbox-row button:disabled { background: var(--wds-fill); color: var(--wds-label-assistive); cursor: default; }
+.cbox-row button:focus-visible { outline: 2px solid var(--wds-primary); outline-offset: 2px; }
+.cerr { margin: 6px 2px 0; font-size: 12px; line-height: 16px; color: var(--wds-negative); }
+.composer .risk-line { margin-top: 8px; padding: 0 2px; background: none; border: 0; font-size: 11px; line-height: 16px; }
+
+@media (max-width: 600px) {
+  .chat-wrap { padding: 0 16px; }
+  .msg { max-width: 92%; }
+  .exq { grid-template-columns: 1fr; }
+  .cbox .hint { display: none; }
+}

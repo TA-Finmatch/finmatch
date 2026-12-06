@@ -1,4 +1,4 @@
-/* finmatch 데모 화면.
+/* finmatch 화면 공통 (데모 모드 · 챗봇 모드). 챗봇 모드에만 쓰는 것은 chat.css.
  * 색 · 글자 단계 · 모서리 값은 Wanted Design System (WDS, wantedlab, CC BY 4.0) 의 밝은 화면 값을 따른다.
  * 단, 2026-12-05 색 바꿈 (다크 그린 + 아이보리): 주색은 WDS 파랑 대신 짙은 초록 #1E4D3A,
  * 페이지 바탕은 아이보리 #F6F4EC, 로고 "match" 와 맨 위 띠도 주색 초록. 나머지 색은 WDS 그대로다.
@@ -93,6 +93,11 @@ button, input, textarea { font-family: inherit; font-size: inherit; color: inher
 .logo i { font-style: normal; color: var(--wds-primary); }
 .navr { display: flex; gap: 24px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--wds-label-alternative); } /* Label 1 */
 .navr .on { color: var(--wds-label-normal); }
+/* 화면 고르기 탭 (데모 모드 · 챗봇 모드, 2026-12-06). 고른 탭은 밑줄 초록 */
+.tabs a { color: inherit; text-decoration: none; padding: 6px 2px; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s; }
+.tabs a:hover { color: var(--wds-label-normal); }
+.tabs a.on { color: var(--wds-label-normal); border-bottom-color: var(--wds-primary); }
+.tabs a:focus-visible { outline: 2px solid var(--wds-primary); outline-offset: 2px; border-radius: var(--wds-r-4); }
 
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px 24px; }
 
@@ -385,6 +390,14 @@ kbd {
 .skel .shim.t { height: 12px; width: 30%; }
 .skel .shim.n { height: 16px; width: 85%; margin: 12px 0; }
 .skel .shim.g { width: 55%; }
+
+/* 늘 보이는 위험 안내 한 줄 (데모 모드: 결과 밑, 챗봇 모드: 입력칸 밑. 2026-12-06) */
+.risk-line {
+  display: flex; gap: 6px; margin: 20px 0 0; padding: 10px 14px; border-radius: var(--wds-r-10);
+  background: var(--wds-bg-normal); border: 1px solid var(--wds-line-alternative);
+  font-size: 12px; line-height: 18px; color: var(--wds-label-alternative);   /* Caption 1 */
+}
+.risk-line::before { content: "※"; flex: none; }
 
 /* ---------- 아래 출처 줄 ---------- */
 .foot { max-width: 1120px; margin: 0 auto; padding: 8px 32px 72px; font-size: 11px; line-height: 14px; color: var(--wds-label-assistive); } /* Caption 2 */

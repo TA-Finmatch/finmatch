@@ -1,4 +1,4 @@
-/* finmatch 데모 화면 (빌드 없이 그대로 쓰는 자바스크립트). 2026-12-05 팀 RAG 파이프라인으로 바꿈.
+/* finmatch 데모 모드 (/). 빌드 없이 그대로 쓰는 스크립트. 공통 도우미는 common.js (전역 FM). 2026-12-05 팀 RAG 파이프라인으로 바꿈.
  *
  * 흐름: 찾기 (예시 칩은 누르면 바로 찾기) → /api/search (약 0.1초) 로 카드 10개를 받아 앞 3개를 "후보" 카드로 바로 그림 (이유 · 유의할 점 자리는 회색 막대)
  *       → 곧바로 /api/answer (보통 10초쯤, 예시는 저장본이라 바로) 로 같은 검색 결과의 답변을 받아 채운다.
@@ -14,9 +14,7 @@
   "use strict";
 
   const PRESENTER_KEY = "finmatch.presenter";
-  const MAX_CHARS = 500;        // 손으로 쓴 질문 길이 한도 (서버 rag_bridge.MAX_QUESTION_CHARS 와 같게)
-  // 서버가 위험 안내를 못 보냈을 때만 쓰는 글 (rag/verify.py 의 RISK_NOTICE 와 같은 문장)
-  const FALLBACK_NOTICE = "이 답변은 검색된 상품 정보만으로 만든 참고용 안내이며 투자 권유가 아닙니다. 펀드는 예금자보호법에 따라 보호되지 않는 실적배당상품으로, 운용 결과에 따라 원금 손실이 생길 수 있습니다. 가입 전에 투자설명서와 집합투자규약을 확인하고, 판매회사에서 본인의 투자 성향에 맞는지 상담을 받으세요.";
+  const { MAX_CHARS, h, tidy, blank, getJSON, riskMeter, typeIcon } = window.FM;
 
   const $ = (sel) => document.querySelector(sel);
   const input = $("#q");
@@ -32,53 +30,9 @@
   let examples = [];
   let session = null;         // 검색 한 번 = 세션 하나 (답변 표 ticket · 끊기 신호 · 화면 요소를 가진다)
 
-  /* ---------- 작은 도우미 ---------- */
-
-  // 요소 만들기. 글은 textContent 로만 들어간다.
-  function h(tag, attrs, ...children) {
-    const el = document.createElement(tag);
-    if (attrs) {
-      for (const [k, v] of Object.entries(attrs)) {
-        if (v === null || v === undefined || v === false) continue;
-        if (k === "class") el.className = v;
-        else if (k === "text") el.textContent = v;
-        else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-        else el.setAttribute(k, v === true ? "" : v);
-      }
-    }
-    for (const c of children.flat()) {
-      if (c === null || c === undefined || c === false) continue;
-      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-    }
-    return el;
-  }
-
-  // 답변 모델이 마크다운 기호 (**굵게**, # 제목, * 목록) 를 섞어 쓰면 글자 그대로 보이므로 화면에서만 떼어 낸다.
-  // 설명 내용은 건드리지 않는다.
-  const tidy = (t) => t
-    .replace(/\*\*/g, "")
-    .replace(/^[ \t]*#{1,6}[ \t]*/gm, "")
-    .replace(/^([ \t]*)[*-][ \t]+/gm, "$1• ");
-
-  const blank = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
-
-  function autosize() {
-    input.style.height = "auto";
-    input.style.height = input.scrollHeight + "px";
-  }
-
-  async function getJSON(url, opts) {
-    const res = await fetch(url, opts);
-    if (!res.ok) {
-      const err = new Error("HTTP " + res.status);
-      err.status = res.status;
-      try { const j = await res.json(); if (typeof j.detail === "string") err.detail = j.detail; } catch { /* 본문 없음 */ }
-      throw err;
-    }
-    return res.json();
-  }
-
   /* ---------- 질문 칸 ---------- */
+
+  const autosize = () => window.FM.autosize(input);
 
   function fillQuestion(question, qid) {
     input.value = question;
@@ -144,13 +98,13 @@
   const PICKER_MAX = 80;
 
   function readPresenter() {
-    try { return localStorage.getItem(PRESENTER_KEY) === "1"; } catch { return false; }
+    return window.FM.store.get(PRESENTER_KEY) === "1";
   }
 
   function setPresenter(on) {
     document.body.classList.toggle("presenter", on);
     presenterSw.checked = on;
-    try { localStorage.setItem(PRESENTER_KEY, on ? "1" : "0"); } catch { /* 저장 못 해도 화면은 그대로 */ }
+    window.FM.store.set(PRESENTER_KEY, on ? "1" : "0");
     if (on) loadTestList();
   }
 
@@ -357,72 +311,6 @@
     return panel;
   }
 
-  function riskMeter(grade) {
-    const g = Number.isInteger(grade) && grade >= 1 && grade <= 6 ? grade : null;
-    const filled = g ? 7 - g : 0;
-    const segs = Array.from({ length: 6 }, (_, i) => h("i", { class: i < filled ? "on" : null }));
-    return h("div", {
-      class: g ? `meter g${g}` : "meter", role: "img",   // g1~g6: 등급별 막대 색 (app.css)
-      "aria-label": g ? `위험도 ${g}등급, 6단계 중 1등급이 가장 위험` : "위험등급 정보 없음",
-      title: g ? `위험도 ${g}등급 (1등급이 가장 높음)` : "위험등급 정보 없음",
-    },
-      h("span", { class: "ml", text: "위험도" }), segs,
-      h("span", { class: g ? "mt" : "mt none", text: g ? `${g}등급` : "정보 없음" }));
-  }
-
-  const chevron = () => {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("width", "14"); svg.setAttribute("height", "14");
-    const p = document.createElementNS(ns, "path");
-    p.setAttribute("d", "M4 6l4 4 4-4"); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor");
-    p.setAttribute("stroke-width", "1.8"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round");
-    svg.append(p);
-    return svg;
-  };
-
-  // 카드 오른쪽 위 상품 유형 아이콘 (2026-12-05, 시안 D). 꾸밈용이라 aria-hidden, 마우스를 올리면 title 로 유형 이름이 보인다.
-  // corpus (v3, 검색 단위 3,930개) 의 product_type 값은 아래 여섯 가지뿐이다 (investment_type 은 비었거나 product_type 과 같다).
-  //   주식형   (892)  → 오르는 꺾은선
-  //   채권형   (496)  → 방패
-  //   재간접   (701)  → 겹친 층 (펀드에 투자하는 펀드)
-  //   단기금융 (229)  → 동전 더미
-  //   파생형   (249)  → 위아래로 튀는 맥박 선
-  //   퇴직연금 (1363) → 모래시계 (오래 넣어 두는 돈)
-  //   그 밖 · 빈 값   → 작은 동그라미
-  // 그림은 24×24 선 그림 (선 색 · 굵기는 app.css 의 .ptype svg). 값은 path d 문자열 또는 ["circle", cx, cy, r].
-  const TYPE_ICONS = {
-    "주식형": ["M3 17l5-5 4 4 8-8", "M15 8h5v5"],
-    "채권형": ["M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"],
-    "재간접": ["M12 3l9 4.5-9 4.5-9-4.5z", "M3 12l9 4.5 9-4.5", "M3 16.5l9 4.5 9-4.5"],
-    "단기금융": ["M5 6c0 1.7 3.1 3 7 3s7-1.3 7-3-3.1-3-7-3-7 1.3-7 3z", "M5 6v4c0 1.7 3.1 3 7 3s7-1.3 7-3V6",
-                "M5 10v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4", "M5 14v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4"],
-    "파생형": ["M3 12h4l3-7 4 14 3-7h4"],
-    "퇴직연금": ["M6 3h12", "M6 21h12", "M7 3v2c0 3 5 5 5 7s-5 4-5 7v2", "M17 3v2c0 3-5 5-5 7s5 4 5 7v2"],
-  };
-  const TYPE_ICON_UNKNOWN = [["circle", 12, 12, 4]];
-
-  function typeIcon(c) {
-    const type = !blank(c.product_type) ? String(c.product_type) : (!blank(c.investment_type) ? String(c.investment_type) : "");
-    const shapes = TYPE_ICONS[type] || TYPE_ICON_UNKNOWN;
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("focusable", "false");
-    for (const sh of shapes) {
-      let el;
-      if (Array.isArray(sh)) {
-        el = document.createElementNS(ns, "circle");
-        el.setAttribute("cx", sh[1]); el.setAttribute("cy", sh[2]); el.setAttribute("r", sh[3]);
-      } else {
-        el = document.createElementNS(ns, "path");
-        el.setAttribute("d", sh);
-      }
-      svg.append(el);
-    }
-    return h("span", { class: "ptype", "aria-hidden": "true", title: type || "유형 정보 없음", "data-type": type || "unknown" }, svg);
-  }
-
   // 자세히: 상품 속성 + 투자전략 + 클래스. 답변이 오면 맨 위에 "상품 설명 발췌" 줄이 붙는다 (setExcerpt).
   function detailList(c) {
     const val = (v) => (blank(v) ? "정보 없음" : String(v));
@@ -438,19 +326,8 @@
 
   // 카드 하나. forAnswer = true 면 답변을 기다리는 카드 (이유 · 유의할 점 자리), false 면 "더 보기" 카드 (이유 없음).
   function makeCard(c, forAnswer) {
-    const tags = [h("span", { class: "tag acc", text: c.account })];
-    if (!blank(c.product_type)) tags.push(h("span", { class: "tag", text: c.product_type }));
-    // investment_type 은 비어 있거나 product_type 과 같다. 다를 때만 따로 보여 준다
-    if (!blank(c.investment_type) && c.investment_type !== c.product_type) tags.push(h("span", { class: "tag", text: c.investment_type }));
-
     const detail = detailList(c);
-    const toggle = h("button", { type: "button", class: "more-toggle", "aria-expanded": "false" }, "자세히", chevron());
-    toggle.addEventListener("click", () => {
-      const open = detail.hidden;
-      detail.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.firstChild.textContent = open ? "접기" : "자세히";
-    });
+    const toggle = window.FM.toggleButton(detail);
 
     const rankEl = h("span", { class: "rank", text: forAnswer ? `후보 ${c.slot}` : `다른 후보 ${c.slot}` });
     const pm = [];
@@ -462,7 +339,7 @@
         c.is_gold ? h("span", { class: "badge presenter-only", text: "✓ 정답" }) : null,
         typeIcon(c)),
       h("h3", { class: "name", text: c.fund_name }),
-      h("div", { class: "tags" }, tags),
+      window.FM.tagList(c),
       riskMeter(c.risk_grade),
       pm.length ? h("div", { class: "pmeta presenter-only", text: `검색 ${c.slot}위 · ` + pm.join(" · ") }) : null);
 
@@ -544,7 +421,7 @@
       kids.push(h("div", { class: "common" }, h("div", { class: "nh", text: "함께 확인할 점" }),
         h("ul", null, common.map((t) => h("li", { text: tidy(t).trim() })))));
     }
-    kids.push(h("ul", null, (risk && risk.length ? risk : [FALLBACK_NOTICE]).map((t) => h("li", { text: t }))));
+    kids.push(window.FM.noticeList(risk));
     v.notices.replaceChildren(...kids);
   }
 
