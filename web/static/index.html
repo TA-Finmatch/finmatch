@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>finmatch</title>
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4D3A'/%3E%3Ctext x='16' y='22' font-size='17' font-family='system-ui' font-weight='800' fill='white' text-anchor='middle'%3Ef%3C/text%3E%3C/svg%3E">
+  <link rel="preload" href="/static/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+
+<body>
+  <!-- 맨 위 줄 -->
+  <header class="nav">
+    <div class="nav-in">
+      <a class="logo" href="/" aria-label="finmatch 처음 화면">fin<i>match</i></a>
+      <nav class="navr"><span class="on">상품 찾기</span><span>서비스 소개</span></nav>
+    </div>
+  </header>
+
+  <!-- 초록 히어로 띠 (2026-12-05). 오른쪽 원은 CSS 로만 그린 장식이다. 질문 칸이 이 띠 아래 가장자리에 걸쳐 뜬다 -->
+  <section class="band">
+    <div class="band-deco" aria-hidden="true"><span></span><span></span></div>
+    <div class="band-in">
+      <!-- TODO(human): 히어로 띠 문구 (제목 두 줄 · 부제 한 줄) 를 고치거나 지우세요. 줄마다 주석으로 무엇인지 적어 두었어요. 지운 줄이 있어도 모양이 깨지지 않아요. (숫자 두 개 줄은 2026-12-05 RAG 연결 때 뺐어요) -->
+      <div class="band-text">
+        <h1 class="band-title">
+          <!-- 히어로 제목 첫째 줄: 고치거나 지워도 됨 (제목을 통째로 빼려면 h1 전체를 지운다) -->
+          <span>맞춤형 금융상품 추천</span>
+        </h1>
+        <!-- 히어로 부제 (흐린 한 줄): 고치거나 지워도 됨 -->
+        <p class="band-sub">현재 상황과 원하는 조건을 자유롭게 입력해 주세요.</p>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <!-- 질문 쓰는 곳 (띠 위로 떠 있음) -->
+    <section class="hero">
+      <form class="search" id="search-form" autocomplete="off">
+        <label class="sr" for="q">고객 질문</label>
+        <textarea id="q" rows="1" placeholder="예: 노후 대비로 세금 혜택을 받으면서 꾸준히 넣을 펀드가 있을까요?"></textarea>
+        <div class="search-row">
+          <span class="hint"><kbd>⌘</kbd><kbd>Enter</kbd> 또는 <kbd>Ctrl</kbd><kbd>Enter</kbd> 로도 찾을 수 있어요</span>
+          <!-- 글자 수 (손으로 쓴 질문은 500자까지. 예시 · test 질문을 고치지 않고 쓸 때는 숨김) -->
+          <span class="count" id="count" aria-live="polite"></span>
+          <button type="submit" id="go">찾기</button>
+        </div>
+      </form>
+      <div class="examples">
+        <span class="ex-label" id="chips-label">예시 질문으로 해 보기</span>
+        <div class="chips" id="chips" role="group" aria-labelledby="chips-label"></div>
+      </div>
+
+      <!-- 발표자 모드: test 질문 고르기 -->
+      <div class="pp presenter-only" id="picker">
+        <div class="pp-head">
+          <b>test 질문 고르기</b>
+          <span class="pp-count" id="picker-count"></span>
+        </div>
+        <input type="search" id="picker-filter" placeholder="질문 ID 나 낱말로 찾기 (예: VA-07023)">
+        <ul class="pp-list" id="picker-list" role="listbox" aria-label="test 질문 목록"></ul>
+      </div>
+    </section>
+
+    <!-- 결과 -->
+    <section class="results" id="results" aria-live="polite">
+      <div class="empty" id="empty">
+        <div class="empty-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26">
+            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <p class="empty-t">질문을 적거나 위 예시를 눌러 보세요</p>
+        <p class="empty-s">맞는 상품을 먼저 보여 드리고, 왜 맞는지와 확인할 점을 이어서 정리해 드려요.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">디자인: Wanted Design System (CC BY 4.0, wantedlab) 을 바탕으로 함</footer>
+
+  <!-- 발표자 모드 스위치 -->
+  <label class="ptoggle" title="정답 순위 · 점수 · test 질문 목록을 보여 줘요">
+    <span>발표자 모드</span>
+    <input type="checkbox" id="presenter" role="switch">
+    <span class="sw" aria-hidden="true"></span>
+  </label>
+
+  <script src="/static/app.js"></script>
+</body>
+
+</html>

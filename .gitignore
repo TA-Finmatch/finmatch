@@ -27,3 +27,12 @@ experiments/archive/__pycache__/
 results/**/*predictions*.jsonl
 .vscode/
 rag/outputs/
+
+# web/ 데모 서버 (공개 저장소라 대화 · 답변 저장본 · 기록은 올리지 않는다)
+web/conversations/
+web/*.jsonl
+web/server.log
+web/.venv/
+web/__pycache__/
+web/tests/__pycache__/
+.pytest_cache/
