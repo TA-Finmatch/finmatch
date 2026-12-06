@@ -167,15 +167,23 @@ def test_josa_rule():
     assert verify._josa("가나다 펀드 A", "이에요") == "예요"
     assert verify._josa("가나다 펀드", "에서") == "에서"
     assert verify._josa("가나다 펀드", "") == ""
+    # 표시 이름 ('… (A / C 클래스)') 은 끝의 닫는 괄호를 건너뛰고 '스' (받침 없음) 로 본다
+    assert verify._josa("가나다 펀드(주식) (A / C 클래스)", "은") == "는"
+    assert verify._josa("가나다 펀드 (A 클래스)", "과") == "와"
+    assert verify._josa("가나다 펀드 (A 클래스)", "으로") == "로"
+    assert verify._josa("가나다 펀드 (C-e 클래스)", "이에요") == "예요"
+
+
+def _prod(name, strategy, class_list=()):
+    return dict(fund_name=name, strategy=strategy, risk_grade=4, tax_type="무", maturity_type="만기 없음",
+                class_list=list(class_list))
 
 
 def _top():
-    def prod(name, strategy):
-        return dict(fund_name=name, strategy=strategy, risk_grade=4, tax_type="무", maturity_type="만기 없음")
     return [
-        dict(rank=1, unit_id="U00003", members=["U00003"], classes=["A"], product=prod(NAMES["U00003"], "국내외 주식에 나눠 투자합니다.")),
+        dict(rank=1, unit_id="U00003", members=["U00003"], classes=["A"], product=_prod(NAMES["U00003"], "국내외 주식에 나눠 투자합니다.")),
         dict(rank=2, unit_id="U00017", members=["U00017", "U00018"], classes=["A", "C"],
-             product=prod(NAMES["U00017"], "만기가 짧은 채권에 투자합니다.")),
+             product=_prod(NAMES["U00017"], "만기가 짧은 채권에 투자합니다.")),
     ]
 
 
@@ -195,18 +203,68 @@ def test_verify_end_to_end():
     )
     a, rep = verify.verify(answer, _top())
     r1, r2 = a["recommendations"]
-    assert a["headline"] == "가나다 글로벌 주식 펀드(주식)과 라마바 단기채 펀드 A를 골랐어요.", a["headline"]
-    assert r1["reasons"] == ["이 상품보다 라마바 단기채 펀드 A가 변동이 적지만 이 상품은 기대수익이 높아요.",
-                             "라마바 단기채 펀드 A와 함께 보면 좋아요.",
+    # 다른 상품 ID 자리에는 표시 이름 (상품명 + 클래스) 이 들어가고, 조사는 끝 글자 '스' 에 맞춘다 ('(주식)과' → '(A 클래스)와')
+    assert a["headline"] == "가나다 글로벌 주식 펀드(주식) (A 클래스)와 라마바 단기채 펀드 A (A / C 클래스)를 골랐어요.", a["headline"]
+    assert r1["reasons"] == ["이 상품보다 라마바 단기채 펀드 A (A / C 클래스)가 변동이 적지만 이 상품은 기대수익이 높아요.",
+                             "라마바 단기채 펀드 A (A / C 클래스)와 함께 보면 좋아요.",
                              "이 상품은 비교 대상이 아니에요."], r1["reasons"]
     assert r1["caution"] == "이 상품은 원금 손실이 날 수 있어요.", r1["caution"]
     assert r2["product_id"] == "U00017"
     assert r2["reasons"] == ["이 상품은 만기가 짧은 채권에 투자해요.",
-                             "이 상품은 가나다 글로벌 주식 펀드(주식)보다 변동이 적어요."], r2["reasons"]
-    assert a["common_cautions"] == ["라마바 단기채 펀드 A는 금리가 오르면 값이 내릴 수 있어요."], a["common_cautions"]
+                             "이 상품은 가나다 글로벌 주식 펀드(주식) (A 클래스)보다 변동이 적어요."], r2["reasons"]
+    assert a["common_cautions"] == ["라마바 단기채 펀드 A (A / C 클래스)는 금리가 오르면 값이 내릴 수 있어요."], a["common_cautions"]
+    assert (r1["product_name"], r2["product_name"]) == (NAMES["U00003"], NAMES["U00017"])   # 카드 제목 쪽 상품명은 그대로
     assert rep["ids_in_text"] == (["U00003 reasons"] * 3 + ["U00003 caution"] + ["U00017 reasons"] * 2
                                   + ["headline", "common_cautions"]), rep["ids_in_text"]
     assert rep["unknown_ids"] == [] and rep["ok"]
+    for line in verify.render(a).splitlines():
+        assert not BARE.search(line), line
+
+
+def test_label():
+    # 클래스가 있으면 하나여도 붙이고, 없으면 상품명만. 검색 항목의 classes 가 없으면 상품의 class_list 를 쓴다
+    assert verify._label(dict(classes=["A"], product=_prod("마바사 채권 펀드", ""))) == "마바사 채권 펀드 (A 클래스)"
+    assert verify._label(dict(classes=["A", "C-e"], product=_prod("마바사 채권 펀드", ""))) == "마바사 채권 펀드 (A / C-e 클래스)"
+    assert verify._label(dict(classes=[], product=_prod("가람 단기 채권", ""))) == "가람 단기 채권"
+    assert verify._label(dict(product=_prod("하늘 인컴 펀드", "", ["S"]))) == "하늘 인컴 펀드 (S 클래스)"
+    assert verify._label(dict(classes=["A"], product=_prod("", ""))) == ""      # 이름이 비면 클래스만 남기지 않는다
+
+
+def test_verify_same_name_labels():
+    # 같은 펀드의 다른 유닛 (클래스 · 계좌 구분이 다름) 은 상품명이 같다. 표시 이름에 클래스를 붙여 구별한다
+    top = _top() + [
+        dict(rank=3, unit_id="U00041", members=["U00041"], classes=["A"], product=_prod("마바사 채권 펀드", "", ["A"])),
+        dict(rank=4, unit_id="U00042", members=["U00042"], classes=["C-e"], product=_prod("마바사 채권 펀드", "", ["C-e"])),
+        dict(rank=5, unit_id="U00050", members=["U00050"], classes=[], product=_prod("가람 단기 채권", "")),       # 클래스 없음
+        dict(rank=6, unit_id="U00060", members=["U00060", "U00061"], classes=["A", "C"],                       # 묶음 (classes 는 합친 것)
+             product=_prod("다라 배당 펀드", "", ["A"])),
+        dict(rank=7, unit_id="U00070", members=["U00070"], product=_prod("하늘 인컴 펀드", "", ["S"])),           # classes 칸 없음
+    ]
+    answer = dict(
+        has_suitable=True,
+        headline="U00041보다 U00042이 수수료가 낮아요.",
+        recommendations=[dict(product_id="U00003", excerpt="", caution="", reasons=[
+            "U00041과 U00042은 클래스만 달라요.",
+            "U00050은 클래스 구분이 없어요.",
+            "U00050으로 옮길 수 있어요.",
+            "U00061과 비교해 보세요.",
+            "가장 가까운 것은 U00070이에요.",
+        ])],
+        not_recommended=[],
+        common_cautions=[],
+    )
+    a, rep = verify.verify(answer, top)
+    r = a["recommendations"][0]
+    assert a["headline"] == "마바사 채권 펀드 (A 클래스)보다 마바사 채권 펀드 (C-e 클래스)가 수수료가 낮아요.", a["headline"]
+    assert r["reasons"] == [
+        "마바사 채권 펀드 (A 클래스)와 마바사 채권 펀드 (C-e 클래스)는 클래스만 달라요.",
+        "가람 단기 채권은 클래스 구분이 없어요.",             # 클래스가 없으면 상품명만, 조사는 '권' 받침에 맞춘다
+        "가람 단기 채권으로 옮길 수 있어요.",
+        "다라 배당 펀드 (A / C 클래스)와 비교해 보세요.",     # 묶인 클래스 ID 는 묶음의 표시 이름 (합친 클래스)
+        "가장 가까운 것은 하늘 인컴 펀드 (S 클래스)예요.",      # classes 칸이 없으면 상품의 class_list
+    ], r["reasons"]
+    assert verify._label(top[2]) != verify._label(top[3])
+    assert r["product_name"] == NAMES["U00003"] and r["classes"] == ["A"]
     for line in verify.render(a).splitlines():
         assert not BARE.search(line), line
 

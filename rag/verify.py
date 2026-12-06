@@ -4,8 +4,8 @@
 1. 상품 ID: 답변 속 ID 가 검색된 상품 안에 있는지. 없으면 그 항목을 지우고 기록한다 (없는 상품 만들어내기 방지).
 2. 발췌: excerpt 가 그 상품의 투자전략 글에 실제로 있는지 (공백·기호를 무시한 부분 문자열). 없으면 화면에서 뺀다.
 3. 고객 문장에 상품 ID (U + 숫자 5자리) 가 남아 있으면 지우거나 바꾸고 기록한다 (strip_ids_text).
-   그 추천 자기 ID 는 '이 상품', 검색된 다른 상품 ID 는 그 상품명, 검색되지 않은 ID 는 '이 상품'.
-   headline · common_cautions 는 한 상품에 딸리지 않아서 아는 ID 를 모두 상품명으로 바꾼다.
+   그 추천 자기 ID 는 '이 상품', 검색된 다른 상품 ID 는 그 상품의 표시 이름 (상품명 + 클래스), 검색되지 않은 ID 는 '이 상품'.
+   headline · common_cautions 는 한 상품에 딸리지 않아서 아는 ID 를 모두 표시 이름으로 바꾼다.
 후처리
 4. 상품명·클래스·속성 한 줄은 데이터에서 채운다 (모델이 쓴 이름을 쓰지 않는다).
 5. 위험 안내 문구를 붙인다. 추천 상품에 1~2등급이 있으면 한 줄을 더한다.
@@ -156,13 +156,26 @@ def _strip_ids(text, rep, where, names=None, self_ids=()):
     return text
 
 
+def _label(t):
+    """고객 문장 속 ID 자리에 넣을 표시 이름. 상품명 뒤에 클래스 목록을 붙인다 ('<상품명> (A / C 클래스)').
+    같은 펀드라도 클래스 · 계좌 구분이 다른 유닛은 상품명이 같아서 이름만으로는 구별되지 않는다.
+    카드 제목 (render) 과 같은 꼴이지만, 카드는 클래스가 둘 이상일 때만 붙이고 여기서는 하나여도 붙인다.
+    클래스는 검색 항목의 classes (묶인 유닛의 클래스까지 합친 것), 없으면 상품의 class_list. 둘 다 비면 상품명만."""
+    p = t["product"]
+    name = (p.get("fund_name") or "").strip()
+    classes = t.get("classes") or p.get("class_list") or []
+    if not name or not classes:
+        return name                                 # 이름이 비면 그대로 비워 둔다 ('이 상품' 으로 바뀐다)
+    return f"{name} ({' / '.join(classes)} 클래스)"
+
+
 def verify(answer, top):
     """answer: generate 가 파싱한 JSON. top: 검색된 상품 목록. 반환: (정리한 답변, 검증 보고)."""
     by_id = {t["unit_id"]: t for t in top}
     for t in top:                                   # 묶인 클래스 유닛 ID 로 답해도 대표 항목으로 받는다
         for m in t.get("members", []):
             by_id.setdefault(m, t)
-    names = {k: t["product"]["fund_name"] for k, t in by_id.items()}   # 고객 문장 속 다른 상품 ID 를 이름으로 바꿀 때 쓴다
+    names = {k: _label(t) for k, t in by_id.items()}   # 고객 문장 속 다른 상품 ID 를 표시 이름으로 바꿀 때 쓴다. 묶인 클래스 ID 도 그 묶음의 이름
     rep = dict(unknown_ids=[], excerpt_total=0, excerpt_found=0, excerpt_missing=[], ids_in_text=[], ok=True)
     if answer is None:
         rep["ok"] = False
@@ -200,7 +213,7 @@ def verify(answer, top):
         else:
             rep["unknown_ids"].append(pid)
     a["not_recommended"] = nrec
-    a["headline"] = _strip_ids(a.get("headline", ""), rep, "headline", names)          # 한 상품에 딸리지 않아 아는 ID 는 모두 이름으로
+    a["headline"] = _strip_ids(a.get("headline", ""), rep, "headline", names)          # 한 상품에 딸리지 않아 아는 ID 는 모두 표시 이름으로
     a["common_cautions"] = [_strip_ids(x, rep, "common_cautions", names) for x in a.get("common_cautions", [])]
     mentioned = {r["product_id"] for r in recs} | {r["product_id"] for r in nrec}
     rep["not_mentioned"] = [t["unit_id"] for t in top if t["unit_id"] not in mentioned]
