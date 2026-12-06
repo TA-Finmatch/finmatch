@@ -1,0 +1,8 @@
+# web/ 데모 서버에만 더 필요한 패키지 (RAG 패키지는 저장소 루트 requirements.txt)
+# 버전은 만든 맥 (Python 3.12) 에 깔린 것
+fastapi==0.165.1
+uvicorn==0.55.0
+
+# 개발 · 시험용 (python -m pytest). 브라우저는 따로 받지 않고 시스템 Google Chrome 을 쓴다 (playwright install 불필요)
+playwright==1.65.3
+pytest==9.2.0
