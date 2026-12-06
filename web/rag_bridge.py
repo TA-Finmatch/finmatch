@@ -1,15 +1,20 @@
 """데모 서버와 precompute_rag.py 가 같이 쓰는 RAG 연결부.
 
 팀 RAG 코드 (저장소 rag/) 는 고치지 않고 불러 쓴다. 여기서 하는 일:
-  * Pipeline 을 한 번만 만들고 데워 둔다 (start).
-  * 검색: P.retriever.search(k=100) 한 번으로 후보 100개를 묶은 순서를 받아, 앞 10개를 카드로, 앞 3개만 답변 문맥으로 쓴다 (search).
+  * Pipeline 을 한 번만 만들고 데워 둔다 (start). 단계 알림을 내는 작은 하위 클래스 (StagedPipeline) 를 쓴다.
+  * 데모 모드 검색: P.retriever.search(k=100) 한 번으로 후보 100개를 묶은 순서를 받아, 앞 10개를 카드로, 앞 3개만 답변 문맥으로 쓴다 (search).
     클래스만 다른 상품 묶기는 k 와 상관없이 후보 100개 전체에 똑같이 하므로 앞 3개 (members 포함) 는 P.retrieve 와 같다.
-  * 답변: P.handle() 은 검색을 다시 하므로 부르지 않고, handle() 과 같은 순서 (분류 → 답변) 를 저장한 검색 결과로 밟는다 (answer_live).
+  * 데모 모드 답변: P.handle() 은 검색을 다시 하므로 부르지 않고, handle() 과 같은 순서 (분류 → 답변) 를 저장한 검색 결과로 밟는다 (answer_live).
+  * 챗봇 모드: 팀 P.handle(item, history=...) 를 그대로 부른다 (chat_turn). 단계 (분류 → 검색 → 답변) 가 시작될 때마다
+    on_stage 로 알려서 화면이 실제 진행을 따라간다. history 는 대화 파일에 두고 pipeline.history_turn 으로 덧붙인다.
+    첫 턴이 예시 질문이면 데모 모드와 같은 저장본 · 열쇠를 쓴다 (키 없이도 된다).
   * 예시 답변 저장본 (rag_answers_cache.jsonl): 열쇠 = Claude 에 보내는 요청 전체 (모델 · 지시문 · 스키마 · effort · 질문 · 문맥) 의 해시.
     저장하는 것은 모델 원답 (generation) 이고, 검증 · 위험 안내 (rag/verify.py) 는 꺼낼 때마다 새로 돌린다.
   * 화면에 보낼 JSON 은 허용한 칸만 골라 만든다 (browser_*). 상품 ID · 정답 ID · 제외 이유 원문은 보내지 않는다.
+    마지막 검사 (상품 ID 를 "이 상품" 으로) 는 server.py 가 safety.scrub 으로 모든 응답에 한 번 더 한다.
+  * FINMATCH_FAKE_CLAUDE=1 이면 실제 API 대신 fake_claude.FakeClient 를 끼운다 (시험용, 돈이 들지 않음).
 
-주의: scratch/demo/verify.py (옛 검색 점검 스크립트) 와 rag/verify.py 이름이 같다. 그래서 rag 경로를 맨 앞에 넣고
+주의: 옛 scratch/demo/verify.py (검색 점검 스크립트) 와 rag/verify.py 이름이 같았다. 그래서 rag 경로를 맨 앞에 넣고
 pipeline 을 먼저 불러온 뒤, rag 모듈은 pipeline.ver · pipeline.gen · pipeline.ctx · pipeline.rt 로만 쓴다.
 """
 import hashlib
@@ -39,6 +44,7 @@ LOG_PATH = Path(os.environ.get("FINMATCH_RAG_LOG", HERE / "rag_requests.jsonl"))
 EXAMPLE_IDS = ["VA-06931", "VA-07023", "VA-06817", "VA-06668"]
 
 MSG_NO_KEY = "답변 서비스가 아직 연결되지 않았어요. 찾은 상품만 먼저 보여 드려요."
+MSG_NO_KEY_CHAT = "답변 서비스가 아직 연결되지 않았어요 (API 키 없음). 지금은 첫 화면의 예시 질문만 답할 수 있어요."
 MSG_ERROR = "지금은 답변을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."
 ID_RE = re.compile(r"\bU\d{5}\b")
 
@@ -46,18 +52,61 @@ ID_RE = re.compile(r"\bU\d{5}\b")
 # ── 준비 ─────────────────────────────────────────────────────
 class State:
     P = None
+    fake = False                     # FINMATCH_FAKE_CLAUDE=1 로 가짜 Claude 를 끼웠는지
     lock = threading.Lock()          # 검색 (임베딩 · 재순위) 은 한 번에 하나씩. Claude 호출은 잠그지 않는다
 
 
+_tls = threading.local()             # 지금 이 스레드의 단계 알림 함수 (챗봇 턴마다 따로)
+
+
+def _stage(name):
+    cb = getattr(_tls, "on_stage", None)
+    if cb is not None:
+        cb(name)
+
+
+class StagedPipeline(pl.Pipeline):
+    """팀 Pipeline 과 똑같이 돌되, 분류 · 검색 · 답변이 시작될 때 지금 스레드의 on_stage 를 부른다.
+    검색은 데모 모드 검색과 같은 자물쇠 (State.lock) 안에서 한다 (임베딩 · 재순위를 두 스레드가 같이 쓰지 않게)."""
+
+    def route(self, item, history=None):
+        if isinstance(item, str) and item not in self.retriever.test_pos and item not in self.retriever.val_pos:
+            _stage("route")
+        return super().route(item, history)
+
+    def retrieve(self, items):
+        _stage("retrieve")
+        with State.lock:
+            return super().retrieve(items)
+
+    def answer(self, r):
+        _stage("generate")
+        return super().answer(r)
+
+
+def fake_enabled():
+    return os.environ.get("FINMATCH_FAKE_CLAUDE") == "1"
+
+
 def start(verbose=False):
-    """Pipeline 을 한 번 만들고 데운다. 반환: 걸린 초."""
+    """Pipeline 을 한 번 만들고 데운다. FINMATCH_FAKE_CLAUDE=1 이면 가짜 Claude 를 끼운다. 반환: 걸린 초."""
     t0 = time.time()
-    State.P = pl.Pipeline(k=K_ANSWER, verbose=verbose)
+    State.P = StagedPipeline(k=K_ANSWER, verbose=verbose)
     State.P.warm_up()
+    if fake_enabled():
+        import fake_claude
+        State.P._client = fake_claude.FakeClient()
+        State.fake = True
     return time.time() - t0
 
 
 def has_key():
+    """답변을 만들 수 있으면 True (가짜 Claude 를 끼웠거나 API 키가 있음).
+    FINMATCH_NO_KEY=1 이면 키가 있어도 없는 것처럼 군다 (시험용 끄개. .env 도 읽지 않는다)."""
+    if State.fake:
+        return True
+    if os.environ.get("FINMATCH_NO_KEY") == "1":
+        return False
     gen.load_dotenv_file()           # 저장소 루트 .env 가 있으면 읽는다 (환경변수가 우선)
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
@@ -194,10 +243,56 @@ def answer_live(item, r):
     return out
 
 
+# ── 챗봇 모드 턴 하나 (팀 P.handle 을 그대로) ────────────────────
+def chat_turn(text, history, question_id=None, cache=None, on_stage=None):
+    """고객 말 text 하나를 처리한다. history: 이 대화의 이전 기록 [{"role", "text"}] (오래된 것부터, pipeline 이 최근 5턴만 씀).
+    on_stage(name): 단계가 시작될 때 부른다 (route → retrieve → generate). 이 함수를 부른 스레드에서만 쓰인다.
+    첫 턴이 고치지 않은 예시 · test 질문 (question_id) 이면 데모 모드와 같은 저장본을 먼저 찾는다.
+    반환: (res, source). res 는 handle() 모양 (input = 고객이 쓴 글, history_turn 에 그대로 넣을 수 있음).
+          source = cache | live. 키도 저장본도 없으면 (None, "no_key")."""
+    _tls.on_stage = on_stage
+    try:
+        item, dataset_qid = resolve_item(text, question_id) if not history else (text.strip(), None)
+        if dataset_qid:
+            # 데이터셋 질문은 분류하지 않는다 (handle 과 같음). 검색 → (저장본 또는 실시간) 답변
+            _stage("retrieve")
+            r = search(dataset_qid)
+            rec = cache.get(cache_key(r["question"], r["context"])) if cache is not None else None
+            res = dict(r)
+            if rec is not None:
+                _stage("generate")
+                res.update(answer_from_generation(r, rec["generation"]))
+                source = "cache"
+            elif has_key():
+                res.update(State.P.answer(r))
+                source = "live"
+            else:
+                return None, "no_key"
+            res["input"] = text.strip()
+            return res, source
+        if not has_key():
+            return None, "no_key"
+        return State.P.handle(item, history=list(history or [])), "live"
+    finally:
+        _tls.on_stage = None
+
+
+def next_history(history, res):
+    """대화형 모드 (pipeline.interactive) 와 같은 방식으로 이번 턴을 덧붙이고 최근 MAX_TURNS 턴만 남긴다."""
+    return (list(history or []) + pl.history_turn(res))[-2 * rt.MAX_TURNS:]
+
+
 # ── 화면에 보낼 JSON (허용한 칸만) ────────────────────────────
+_strip_ids = getattr(ver, "strip_ids_text", None)   # fix/verify-id-regex 브랜치의 rag/verify.py 에만 있다 (ID → '이 상품', 조사도 고침)
+
+
 def _clean(s):
-    """화면 글에 상품 ID 가 남지 않게 한 번 더 지운다 (verify 가 이미 지우지만, 허용 칸만 골라도 혹시 몰라서)."""
-    return ver.ID_RE.sub("", s).strip() if isinstance(s, str) else s
+    """화면 글에 상품 ID 가 남지 않게 한 번 더 지운다 (verify 가 이미 지우지만, 허용 칸만 골라도 혹시 몰라서).
+    rag/verify.py 에 strip_ids_text 가 있으면 그것을 쓰고, 없으면 예전처럼 verify.ID_RE 로 지운다.
+    어느 쪽이든 마지막 검사는 server.py 의 safety.scrub (더 엄격한 패턴) 이 모든 응답에 한 번 더 한다."""
+    if not isinstance(s, str):
+        return s
+    return (_strip_ids(s) if _strip_ids else ver.ID_RE.sub("", s)).strip()
 
 
 def card(slot, t):
@@ -283,6 +378,42 @@ def browser_answer(res, r, source):
 
 def browser_unavailable(status, message):
     return dict(status=status, source="none", message=message, risk_notice=[ver.RISK_NOTICE])
+
+
+def chat_card(t):
+    """챗봇 말풍선 안의 작은 카드: 이름 · 가입 구분 · 유형 · 위험등급만 (상품 ID 없음)."""
+    p = t["product"]
+    return dict(fund_name=p["fund_name"], account=ctx.account_label(p), product_type=p.get("product_type"),
+                investment_type=p.get("investment_type"), risk_grade=p.get("risk_grade"))
+
+
+def browser_chat(res, source):
+    """챗봇 턴 결과 → 화면용. status: ok (상품 카드 말풍선. items 가 비면 글 말풍선) | routed (글 말풍선) | error."""
+    if res.get("routed"):
+        return dict(status="routed", source=source, message=_clean(res.get("text") or ""))
+    a = res.get("answer")
+    if a is None:
+        return dict(status="error", source=source, message=MSG_ERROR)
+    by_id = {}
+    for n, t in enumerate(res["top"], 1):
+        for m in t.get("members", [t["unit_id"]]):
+            by_id[m] = (n, t)
+    items = []
+    for rec in a.get("recommendations", []):
+        hit = by_id.get(rec["product_id"])
+        if hit is None:
+            continue
+        n, t = hit
+        items.append(dict(slot=n, card=chat_card(t), reasons=[_clean(x) for x in rec.get("reasons", []) if x],
+                          caution=_clean(rec.get("caution") or ""), excerpt=_clean(rec.get("excerpt") or "")))
+    return dict(status="ok", source=source, headline=_clean(a.get("headline") or ""),
+                has_suitable=bool(a.get("has_suitable")) and bool(items), items=items,
+                common_cautions=[_clean(x) for x in a.get("common_cautions", []) if x],
+                risk_notice=[_clean(x) for x in a.get("risk_notice") or [ver.RISK_NOTICE]])
+
+
+def chat_unavailable(status):
+    return dict(status=status, source="none", message=MSG_NO_KEY_CHAT if status == "no_key" else MSG_ERROR)
 
 
 # ── 요청 기록 (rag_requests.jsonl, 화면에는 보내지 않음) ────────

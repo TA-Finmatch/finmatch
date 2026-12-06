@@ -5,10 +5,12 @@
 저장하는 것은 Claude 원답 (JSON) 이고, 검증 · 위험 안내는 서버가 꺼낼 때마다 새로 돌린다.
 질문 · 답변 글은 화면에 찍지 않는다 (질문 ID · 상태 · 토큰 · 비용만).
 
-사용 (scratch/demo 에서):
-  .venv/bin/python precompute_rag.py --dry-run          # API 를 부르지 않고, 무엇이 저장돼 있고 무엇을 만들지 보여 줌
-  .venv/bin/python precompute_rag.py                    # 없는 것만 Claude 로 만든다 (ANTHROPIC_API_KEY 필요, 질문당 약 10초)
-  .venv/bin/python precompute_rag.py --ids VA-06931     # 특정 test 질문만
+사용 (저장소 루트에서, RAG 를 돌리는 파이썬으로):
+  .venv/bin/python web/precompute_rag.py --dry-run          # API 를 부르지 않고, 무엇이 저장돼 있고 무엇을 만들지 보여 줌
+  .venv/bin/python web/precompute_rag.py                    # 없는 것만 Claude 로 만든다 (ANTHROPIC_API_KEY 필요, 질문당 약 10초)
+  .venv/bin/python web/precompute_rag.py --ids VA-06931     # 특정 test 질문만
+저장 위치: web/rag_answers_cache.jsonl (git 에 올리지 않음). 환경변수 FINMATCH_RAG_CACHE 로 바꿀 수 있다.
+FINMATCH_FAKE_CLAUDE=1 이면 가짜 Claude 로 만든다 (시험용. 시험이 임시 저장본을 채울 때만 쓴다).
 """
 import argparse
 import sys
@@ -23,7 +25,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="API 를 부르지 않는다")
     a = ap.parse_args()
 
-    if not a.dry_run and not rb.has_key():
+    if not a.dry_run and not rb.fake_enabled() and not rb.has_key():
         sys.exit("ANTHROPIC_API_KEY 가 없어요. 키를 넣고 다시 돌리거나, --dry-run 으로 확인만 하세요.")
 
     secs = rb.start(verbose=False)
