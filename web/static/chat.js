@@ -6,6 +6,9 @@
  *   기다리는 동안 말풍선 글이 서버가 알려 주는 실제 단계를 따라간다 (분류 → 검색 → 답변) + 걸린 초.
  *   상품을 추천하면 결론 한 문장 + 작은 카드 + 위험 안내, 추천 요청이 아니면 (조건 부족 · 관계없는 말) 글 말풍선.
  * 첫 화면의 예시 질문은 누르면 바로 보낸다 (질문 ID 를 붙여 보내므로 데모 모드와 같은 저장본 답을 쓴다). 입력칸은 건드리지 않는다.
+ *   첫 화면이 지나면 입력칸 바로 위의 작은 예시 줄 (#exbar) 이 늘 보인다 (2026-12-07). 대화 도중 누르면 새 대화로 시작해 그 예시를 첫 턴으로 보낸다.
+ *   답을 기다리는 동안에는 예시를 누를 수 없다 (setBusy).
+ * 데모 모드에서 넘어온 질문 (FM.handoff, sessionStorage) 은 읽자마자 지우고, 새 대화의 첫 턴으로 예시와 같은 길 (startFresh) 로 보낸다.
  * 상품 이름 · 질문 · 답변 글은 모두 textContent 로만 넣는다.
  */
 (() => {
@@ -28,10 +31,13 @@
   const countEl = $("#count");
   const errEl = $("#composer-err");
   const newBtn = $("#new-chat");
+  const exbar = $("#exbar");
+  const exChips = $("#exbar-chips");
 
   let cid = store.get(CID_KEY);
   let examples = [];
   let busy = false;
+  let savedTurns = 0;     // 지금 대화에서 서버에 저장된 턴 수 (키 없음 · 오류 턴은 저장되지 않는다)
 
   /* ---------- 입력칸 ---------- */
 
@@ -84,7 +90,7 @@
     busy = on;
     sendBtn.disabled = on;
     newBtn.disabled = on;
-    for (const b of thread.querySelectorAll(".exq button")) b.disabled = on;
+    for (const b of document.querySelectorAll(".exq button, #exbar button")) b.disabled = on;
   }
 
   /* ---------- 말풍선 ---------- */
@@ -168,7 +174,9 @@
       return textBubble(blank(a.headline) ? "찾아본 상품 중에는 말씀하신 조건에 맞는 상품이 없었어요." : a.headline, "plain");
     }
     if (a.status === "routed") return textBubble(a.message || "", "plain routed");
-    // no_key · refused · error: 빨간 글. 오류면 같은 질문을 다시 보내는 단추
+    // 키 없음: 회색 안내 글 (데모 모드의 같은 안내처럼). 오류가 아니다
+    if (a.status === "no_key") return textBubble(a.message || "", "plain nokey");
+    // refused · error: 빨간 글. 오류면 같은 질문을 다시 보내는 단추
     const el = textBubble(a.message || MSG_LOST, "err");
     if (a.status === "error" && retryText) {
       el.append(h("button", {
@@ -184,7 +192,7 @@
   function renderWelcome() {
     const buttons = examples.map((ex) => h("button", {
       type: "button", "data-qid": ex.question_id, title: ex.question,
-      onclick: () => sendTurn(ex.question, ex.question_id),
+      onclick: () => startFresh(ex.question, ex.question_id),
     }, h("span", { class: "t", text: ex.title }), h("span", { class: "q", text: ex.question })));
     thread.replaceChildren(h("div", { class: "welcome" },
       h("p", { class: "hello", text: "안녕하세요! 어떤 상품을 찾고 계세요?" }),
@@ -192,15 +200,46 @@
       buttons.length ? h("span", { class: "ex-label", text: "예시 질문으로 시작해 보기" }) : null,
       buttons.length ? h("div", { class: "exq", role: "group", "aria-label": "예시 질문" }, buttons)
         : h("p", { class: "hint", text: "예시를 불러오지 못했어요. 서버가 켜져 있는지 확인해 주세요." })));
+    syncExbar();
+  }
+
+  /* ---------- 입력칸 위 예시 줄 (첫 화면이 지나면 늘 보임) ---------- */
+
+  function renderExbar() {
+    exChips.replaceChildren(...examples.map((ex) => h("button", {
+      type: "button", class: "chip", "data-qid": ex.question_id, title: ex.question, text: ex.title,
+      onclick: () => startFresh(ex.question, ex.question_id),
+    })));
+    syncExbar();
+  }
+
+  // 첫 화면에는 큰 예시 단추가 있으니 숨기고, 대화가 시작되면 보인다
+  function syncExbar() {
+    exbar.hidden = !examples.length || !!thread.querySelector(".welcome");
+  }
+
+  function forgetConversation() {
+    cid = null;
+    savedTurns = 0;
+    store.del(CID_KEY);
+    showComposerError(null);
   }
 
   function newConversation() {
     if (busy) return;
-    cid = null;
-    store.del(CID_KEY);
-    showComposerError(null);
+    forgetConversation();
+    clearInput();                 // 새 대화는 입력칸도 비우고 높이를 되돌린다
     renderWelcome();
     input.focus();
+  }
+
+  // 새 대화로 시작해 text 를 첫 턴으로 보낸다 (예시 단추 · 예시 줄 · 데모 모드에서 넘어온 질문이 모두 이 길).
+  // 답을 기다리는 중이면 무시한다 (같은 대화 동시 턴 막기와 같이, 도는 턴의 대화 ID 를 건드리지 않는다)
+  function startFresh(text, qid) {
+    if (busy) return;
+    forgetConversation();
+    thread.replaceChildren();
+    sendTurn(text, qid);
   }
 
   newBtn.addEventListener("click", newConversation);
@@ -213,6 +252,7 @@
     showComposerError(null);
     const welcome = thread.querySelector(".welcome");
     if (welcome) welcome.remove();
+    syncExbar();
     if (!isRetry) addBubble(userBubble(text));
     const prog = progressBubble("질문을 보내고 있어요");
     addBubble(prog.el);
@@ -257,6 +297,10 @@
         prog.setStage(ev.stage);
       } else if (ev.type === "done") {
         final = (ev.turn && ev.turn.answer) || null;
+        if (ev.saved) savedTurns += 1;
+        // 저장된 턴이 하나도 없는 대화의 턴이 저장되지 않고 끝나면 (키 없음 · 오류) 서버에 대화 파일이 없다.
+        // 대화 ID 를 잊어서 새로 고침 때 404 없이 첫 화면이 되게 한다. 앞 턴이 저장된 대화면 그대로 둔다
+        else if (savedTurns === 0) { cid = null; store.del(CID_KEY); }
       } else if (ev.type === "error") {
         final = { status: "error", message: ev.message || MSG_LOST };
       }
@@ -279,12 +323,14 @@
   /* ---------- 다시 열었을 때 ---------- */
 
   function renderTurns(data) {
+    savedTurns = (data.turns || []).length;
     const nodes = [];
     for (const t of data.turns || []) {
       nodes.push(userBubble(t.user || ""));
       nodes.push(answerBubble(t.answer));
     }
     thread.replaceChildren(...nodes);
+    syncExbar();
   }
 
   // 다른 창에서 보낸 질문의 답을 서버가 아직 만들고 있으면, 끝날 때까지 기다렸다가 다시 그린다
@@ -322,10 +368,15 @@
   }
 
   async function init() {
+    // 데모 모드에서 넘어온 질문: 기다리기 전에 읽고 바로 지운다. 있으면 앞 대화를 잊고 새 대화로 시작한다
+    const handed = window.FM.handoff.take();
+    if (handed) forgetConversation();
     autosize();
     updateCount();
     try { examples = await getJSON("/api/examples"); } catch { examples = []; }
-    if (!(await restore())) renderWelcome();
+    renderExbar();
+    if (handed) startFresh(handed.question, handed.question_id);
+    else if (!(await restore())) renderWelcome();
     document.body.dataset.ready = "1";       // 시험이 첫 그림이 끝났는지 보는 표시
   }
 

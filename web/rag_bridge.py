@@ -42,9 +42,13 @@ LOG_PATH = Path(os.environ.get("FINMATCH_RAG_LOG", HERE / "rag_requests.jsonl"))
 
 # 예시 버튼에 놓을 test 질문 (화면에 놓을 순서 그대로). 버튼 이름은 "예시 1" ~ "예시 4".
 EXAMPLE_IDS = ["VA-06931", "VA-07023", "VA-06817", "VA-06668"]
+# 서버 준비 때 데우기용으로 한 번 검색하는 문장 (데이터셋 질문이 아닌 아무 일반 문장)
+WARM_QUESTION = "매달 조금씩 넣어 둘 만한 상품이 있을까요"
 
 MSG_NO_KEY = "답변 서비스가 아직 연결되지 않았어요. 찾은 상품만 먼저 보여 드려요."
-MSG_NO_KEY_CHAT = "답변 서비스가 아직 연결되지 않았어요 (API 키 없음). 지금은 첫 화면의 예시 질문만 답할 수 있어요."
+# 챗봇 키 없음 안내 (회색 글). 미리 만든 예시 답이 있으면 예시 질문을 가리키고, 하나도 없으면 가리키지 않는다
+MSG_NO_KEY_CHAT = "답변 서비스가 아직 연결되지 않았어요. 지금은 아래 예시 질문에만 답할 수 있어요."
+MSG_NO_KEY_CHAT_NONE = "답변 서비스가 아직 연결되지 않았어요. 지금은 질문에 답을 드릴 수 없어요."
 MSG_ERROR = "지금은 답변을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."
 ID_RE = re.compile(r"\bU\d{5}\b")
 
@@ -93,6 +97,8 @@ def start(verbose=False):
     t0 = time.time()
     State.P = StagedPipeline(k=K_ANSWER, verbose=verbose)
     State.P.warm_up()
+    # 손으로 쓴 질문의 첫 검색이 느리지 않게 (형태소 분석 · 임베딩 · 재순위를 한 번씩 돌려 둔다). 결과는 버린다
+    search(WARM_QUESTION)
     if fake_enabled():
         import fake_claude
         State.P._client = fake_claude.FakeClient()
@@ -412,8 +418,11 @@ def browser_chat(res, source):
                 risk_notice=[_clean(x) for x in a.get("risk_notice") or [ver.RISK_NOTICE]])
 
 
-def chat_unavailable(status):
-    return dict(status=status, source="none", message=MSG_NO_KEY_CHAT if status == "no_key" else MSG_ERROR)
+def chat_unavailable(status, n_cached=0):
+    """키 없음 · 오류 턴의 화면용 답. n_cached = 지금 저장본 개수 (0 이면 예시 질문을 가리키지 않는다)."""
+    if status != "no_key":
+        return dict(status=status, source="none", message=MSG_ERROR)
+    return dict(status=status, source="none", message=MSG_NO_KEY_CHAT if n_cached else MSG_NO_KEY_CHAT_NONE)
 
 
 # ── 요청 기록 (rag_requests.jsonl, 화면에는 보내지 않음) ────────

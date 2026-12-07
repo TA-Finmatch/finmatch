@@ -1,5 +1,10 @@
 /* finmatch 데모 모드 (/). 빌드 없이 그대로 쓰는 스크립트. 공통 도우미는 common.js (전역 FM). 2026-12-05 팀 RAG 파이프라인으로 바꿈.
  *
+ * 발표자 모드가 꺼져 있으면 (2026-12-07): 단추는 "대화 시작". 누르면 (⌘Enter · 예시 칩도) 그 질문을 첫 턴으로 챗봇 모드 (/chat) 로 넘어간다.
+ *   질문은 주소가 아니라 sessionStorage (FM.handoff) 로 넘기고, chat.js 가 읽자마자 지운 뒤 새 대화로 보낸다.
+ *   예시 칩은 질문 ID 를 같이 넘기므로 챗봇의 예시 단추와 같은 저장본 답이 나온다.
+ * 발표자 모드가 켜져 있으면 단추는 "찾기" 이고 아래 흐름 그대로다.
+ *
  * 흐름: 찾기 (예시 칩은 누르면 바로 찾기) → /api/search (약 0.1초) 로 카드 10개를 받아 앞 3개를 "후보" 카드로 바로 그림 (이유 · 유의할 점 자리는 회색 막대)
  *       → 곧바로 /api/answer (보통 10초쯤, 예시는 저장본이라 바로) 로 같은 검색 결과의 답변을 받아 채운다.
  *         결론 (headline) 은 카드 위, 이유는 카드의 "추천 이유", 확인할 점은 주황 "유의할 점" 줄, 발췌는 "자세히" 안,
@@ -101,10 +106,15 @@
     return window.FM.store.get(PRESENTER_KEY) === "1";
   }
 
+  const presenterOn = () => document.body.classList.contains("presenter");
+  // 보내기 단추 이름: 발표자 모드면 그 자리에서 찾고, 아니면 챗봇 대화로 넘어간다
+  const goLabel = () => (presenterOn() ? "찾기" : "대화 시작");
+
   function setPresenter(on) {
     document.body.classList.toggle("presenter", on);
     presenterSw.checked = on;
     window.FM.store.set(PRESENTER_KEY, on ? "1" : "0");
+    if (!goBtn.disabled) goBtn.textContent = goLabel();
     if (on) loadTestList();
   }
 
@@ -185,7 +195,7 @@
 
   function setBusy(on) {
     goBtn.disabled = on;
-    goBtn.textContent = on ? "찾는 중…" : "찾기";
+    goBtn.textContent = on ? "찾는 중…" : goLabel();
   }
 
   async function runSearch() {
@@ -196,6 +206,11 @@
       updateCount();
       showError(`질문은 ${MAX_CHARS}자까지 쓸 수 있어요`, `지금 ${question.length.toLocaleString()}자예요. 조금 줄여서 다시 찾아 주세요.`, null);
       input.focus();
+      return;
+    }
+    // 발표자 모드가 아니면 이 질문을 첫 턴으로 챗봇 화면에서 새 대화를 연다 (넘기지 못하면 이 화면에서 찾는다)
+    if (!presenterOn() && window.FM.handoff.put(question, qid)) {
+      window.location.assign("/chat");
       return;
     }
     const s = newSession(question, qid);

@@ -61,6 +61,31 @@
     del(k) { try { localStorage.removeItem(k); } catch { /* 위와 같음 */ } },
   };
 
+  // 데모 모드 → 챗봇 모드로 첫 질문 넘기기 (2026-12-07). 주소에 질문 글을 넣지 않고 이 탭의 sessionStorage 로만 넘긴다.
+  // put: 넘길 수 있으면 true. take: 한 번 읽으면 바로 지운다 (새로 고침해도 다시 보내지 않게). 모양이 틀리면 null.
+  const HANDOFF_KEY = "finmatch.handoff";
+  const handoff = {
+    put(question, questionId) {
+      try {
+        sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ question, question_id: questionId || null }));
+        return true;
+      } catch { return false; }
+    },
+    take() {
+      let raw = null;
+      try {
+        raw = sessionStorage.getItem(HANDOFF_KEY);
+        sessionStorage.removeItem(HANDOFF_KEY);
+      } catch { return null; }
+      if (!raw) return null;
+      try {
+        const v = JSON.parse(raw);
+        if (!v || typeof v.question !== "string" || !v.question.trim()) return null;
+        return { question: v.question, question_id: typeof v.question_id === "string" ? v.question_id : null };
+      } catch { return null; }
+    },
+  };
+
   function riskMeter(grade) {
     const g = Number.isInteger(grade) && grade >= 1 && grade <= 6 ? grade : null;
     const filled = g ? 7 - g : 0;
@@ -150,7 +175,7 @@
   }
 
   window.FM = {
-    MAX_CHARS, FALLBACK_NOTICE, h, tidy, blank, autosize, getJSON, httpError, store,
+    MAX_CHARS, FALLBACK_NOTICE, h, tidy, blank, autosize, getJSON, httpError, store, handoff,
     riskMeter, chevron, typeIcon, tagList, toggleButton, noticeList,
   };
 })();

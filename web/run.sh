@@ -15,7 +15,7 @@
 # 답변 (Claude) 에 쓰는 ANTHROPIC_API_KEY 찾는 순서 (키는 화면 · 기록에 찍지 않는다):
 #   1) 이미 환경변수에 있으면 그대로  2) 저장소 루트 .env 에 ANTHROPIC_API_KEY=... 가 있으면 서버가 읽는다
 #   3) bw 가 있고 BW_SESSION (잠금을 푼 세션) 이 있으면 Bitwarden 의 "finmatch ANTHROPIC_API_KEY" 항목. 비밀번호는 묻지 않는다
-#   못 찾으면 경고 한 줄만 찍고 키 없이 띄운다 (검색 · 저장해 둔 예시 답변은 된다).
+#   못 찾으면 경고 한 줄만 찍고 키 없이 띄운다 (검색은 된다. 미리 만든 예시 답 저장본이 있으면 그것도).
 cd "$(dirname "$0")" || exit 1
 WEB="$(pwd)"
 REPO="$(cd .. && pwd)"
@@ -51,11 +51,11 @@ elif command -v bw >/dev/null 2>&1 && [ -n "${BW_SESSION:-}" ]; then
     export ANTHROPIC_API_KEY="$KEY"
     say "[키] Bitwarden 에서 API 키를 불러왔어요"
   else
-    say "[경고] Bitwarden 에서 API 키를 불러오지 못했어요 (금고 잠김 · 항목 없음 · 오류). 답변 없이 검색 · 예시 저장본만 돼요."
+    say "[경고] Bitwarden 에서 API 키를 불러오지 못했어요 (금고 잠김 · 항목 없음 · 오류). 답변 없이 검색만 돼요 (미리 만든 예시 답이 있으면 그것도)."
   fi
   unset KEY
 else
-  say "[경고] API 키가 없어요 (환경변수 · .env · Bitwarden 세션 모두 없음). 답변 없이 검색 · 예시 저장본만 돼요."
+  say "[경고] API 키가 없어요 (환경변수 · .env · Bitwarden 세션 모두 없음). 답변 없이 검색만 돼요 (미리 만든 예시 답이 있으면 그것도)."
 fi
 
 # ── 같은 포트에 이미 떠 있는 서버 확인 ──
@@ -83,7 +83,7 @@ if [ -n "$OURS" ]; then
   fi
 fi
 
-echo "브라우저에서 http://127.0.0.1:${PORT} (데모 모드) · http://127.0.0.1:${PORT}/chat (챗봇 모드) 을 여세요 (RAG 파이프라인을 불러오는 데 10~30초쯤 걸려요)"
+echo "브라우저에서 http://127.0.0.1:${PORT} (데모 모드) · http://127.0.0.1:${PORT}/chat (챗봇 모드) 을 여세요 (RAG 파이프라인을 불러오는 데 처음 한 번은 토큰 캐시를 만드느라 1분쯤, 그 뒤로는 10초쯤 걸려요)"
 "$PY" -m uvicorn server:app --host 127.0.0.1 --port "$PORT" 2>&1 | tee -a "$LOG"
 rc=${PIPESTATUS[0]}
 # 130 (Ctrl+C) · 143 (다른 run.sh 가 끔) 은 정상 종료로 본다

@@ -400,7 +400,10 @@ kbd {
 .risk-line::before { content: "※"; flex: none; }
 
 /* ---------- 아래 출처 줄 ---------- */
-.foot { max-width: 1120px; margin: 0 auto; padding: 8px 32px 72px; font-size: 11px; line-height: 14px; color: var(--wds-label-assistive); } /* Caption 2 */
+.foot {
+  max-width: 1120px; margin: 0 auto; padding: 8px 32px 24px; font-size: 11px; line-height: 14px; color: var(--wds-label-assistive); /* Caption 2 */
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px;
+}
 
 /* ---------- 발표자 모드 ---------- */
 .presenter-only { display: none !important; }
@@ -454,10 +457,10 @@ body.presenter .card.gold { border-color: var(--wds-positive); }
 .pp-list .none { cursor: default; color: var(--wds-label-alternative); }
 .pp-list .none:hover { background: none; }
 
-/* 발표자 스위치: 오른쪽 아래, 작고 흐리게 */
+/* 발표자 스위치: 맨 아래 출처 줄 오른쪽, 작고 흐리게 (고정 아님. 카드를 덮지 않는다) */
 .ptoggle {
-  position: fixed; right: 16px; bottom: 16px; z-index: 20; display: flex; align-items: center; gap: 6px;
-  background: var(--wds-bg-translucent); backdrop-filter: blur(6px);
+  position: relative; margin-left: auto; display: flex; align-items: center; gap: 6px;
+  background: var(--wds-bg-normal);
   border: 1px solid var(--wds-line-alternative); border-radius: var(--wds-r-full); padding: 5px 7px 5px 10px;
   font-size: 11px; line-height: 14px; color: var(--wds-label-assistive);   /* Caption 2 */
   cursor: pointer; opacity: .6; transition: opacity .2s, color .2s; user-select: none;
@@ -475,7 +478,7 @@ body.presenter .card.gold { border-color: var(--wds-positive); }
   .nav-in { padding: 0 16px; }
   .navr span:not(.on) { display: none; }
   .wrap { padding: 0 16px 24px; }
-  .foot { padding: 8px 16px 72px; }
+  .foot { padding: 8px 16px 24px; }
   .band {
     --hero-pad-top: 32px;
     --hero-gap-to-field: 24px;

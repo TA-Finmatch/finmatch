@@ -32,6 +32,11 @@
 
     <!-- 입력칸 (화면 아래에 붙어 있음) -->
     <form class="composer" id="composer" autocomplete="off">
+      <!-- 예시 질문 줄 (첫 화면이 지나면 늘 보임). 누르면 새 대화로 시작한다 -->
+      <div class="exbar" id="exbar" hidden>
+        <span class="ex-label" id="exbar-label">예시 질문</span>
+        <div class="chips" id="exbar-chips" role="group" aria-labelledby="exbar-label"></div>
+      </div>
       <div class="cbox">
         <label class="sr" for="q">메시지</label>
         <textarea id="q" rows="1" placeholder="예: 노후 대비로 세금 혜택을 받으면서 꾸준히 넣을 펀드가 있을까요?"></textarea>

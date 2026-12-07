@@ -2,6 +2,7 @@
 
   * fake_server : 가짜 Claude (FINMATCH_FAKE_CLAUDE=1) 서버. 저장본 · 기록 · 대화 폴더는 모두 임시 폴더 (진짜 저장본을 읽거나 고치지 않음).
   * nokey_server: 키 없는 서버 (FINMATCH_NO_KEY=1 이라 .env 가 있어도 키를 쓰지 않음). 저장본은 가짜 Claude 로 미리 채운 임시 파일.
+  * nokey_empty_server: 키도 저장본도 없는 서버 (저장본을 받지 않은 팀원의 맥과 같음). 예시 질문도 답하지 못한다.
   * page        : 시스템 Google Chrome (headless). 시험이 끝나면 이 페이지가 받은 /api/ 응답 전부에 상품 ID 가 없는지 확인한다.
 서버를 띄우려면 모델 파일 (experiments/out) 이 있어야 한다. 없으면 화면 시험은 건너뛴다 (단위 시험은 돈다).
 """
@@ -23,7 +24,7 @@ REPO = WEB.parent
 sys.path.insert(0, str(WEB))
 
 ID_STRICT = re.compile(r"(?<![A-Za-z0-9])U\d{5}(?!\d)")
-STARTUP_TIMEOUT = 300           # 처음 한 번은 토큰 캐시를 만드느라 30초쯤, 그 뒤로는 10초쯤 걸린다
+STARTUP_TIMEOUT = 300           # 처음 한 번은 토큰 캐시를 만드느라 1분쯤, 그 뒤로는 10초쯤 걸린다
 
 
 def have_models():
@@ -124,6 +125,19 @@ def nokey_server(tmp_path_factory):
     (tmp / "fake_requests.jsonl").unlink(missing_ok=True)
     s = Server(tmp, base_env(tmp, FINMATCH_NO_KEY="1"))
     assert s.status == {"has_key": False, "fake": False}
+    yield s
+    s.stop()
+
+
+@pytest.fixture(scope="session")
+def nokey_empty_server(tmp_path_factory):
+    """키도 저장본도 없는 서버. 저장본 파일은 임시 폴더의 없는 경로라 진짜 저장본을 읽지 않는다."""
+    if not have_models():
+        pytest.skip("모델 파일 (experiments/out) 이 없어요")
+    tmp = tmp_path_factory.mktemp("nokey_empty")
+    s = Server(tmp, base_env(tmp, FINMATCH_NO_KEY="1"))
+    assert s.status == {"has_key": False, "fake": False}
+    assert not (tmp / "cache.jsonl").exists()
     yield s
     s.stop()
 

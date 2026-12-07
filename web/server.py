@@ -69,7 +69,8 @@ async def lifespan(app):
     S["has_key"] = rb.has_key()
     S["store"] = cv.Store(CONV_DIR)
     key_msg = ("가짜 Claude (시험용, FINMATCH_FAKE_CLAUDE=1)" if rb.State.fake
-               else "있음" if S["has_key"] else "없음 (답변 없이 검색 · 예시 저장본만)")
+               else "있음" if S["has_key"]
+               else "없음 (답변 없이 검색 · 예시 저장본만)" if len(S["cache"]) else "없음 (키가 없어 검색 (카드) 만 돼요)")
     print(f"[준비] RAG 파이프라인 준비 {secs:.1f}초 · 상품 {len(D.corpus):,}개 · test 질문 {len(D.test)}개 · "
           f"예시 {len(S['examples'])}개 · 예시 답변 저장본 {len(S['cache'])}개 · API 키 {key_msg}", flush=True)
     yield
@@ -293,7 +294,7 @@ def _chat_worker(store, conv, text, qid, events):
         res, source = rb.chat_turn(text, conv["history"], qid, S["cache"],
                                    on_stage=lambda name: events.put({"type": "stage", "stage": name}))
         if res is None:                                       # 키도 저장본도 없음: 저장하지 않는다
-            payload = rb.chat_unavailable(source)
+            payload = rb.chat_unavailable(source, len(S["cache"]))     # 저장본 개수는 지금 값 (파일이 바뀌면 다시 읽음)
             rb.log_event(**base, status=source, source="none")
             events.put({"type": "done", "saved": False, "turn": {"user": text, "answer": payload}})
             print(f"[대화] {n_turn}턴 · 키 없음 · 답변 생략", flush=True)

@@ -24,6 +24,7 @@
 }
 .msg.bot.wide { max-width: 100%; width: 100%; white-space: normal; }
 .msg.bot.err { color: var(--wds-negative); }
+.msg.bot.nokey { color: var(--wds-label-alternative); font-size: 14px; line-height: 20px; }   /* 키 없음 안내: 오류가 아니라 회색 */
 .msg.bot.err .linkbtn { margin-left: 8px; color: var(--wds-label-normal); }
 
 /* 기다리는 말풍선: 지금 단계 글 + 걸린 초 */
@@ -74,6 +75,13 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   font-size: 13px; line-height: 19px; color: var(--wds-label-neutral);
 }
+
+/* ---------- 입력칸 위 예시 줄 (작게, 대화를 가리지 않게 입력칸에 붙어 있음) ---------- */
+.exbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 8px; }
+.exbar .ex-label { font-size: 12px; line-height: 16px; }
+.exbar .chips { gap: 6px; min-height: 0; }
+.exbar .chip { height: 26px; padding: 0 10px; font-size: 12px; line-height: 16px; }
+.exbar .chip:disabled { cursor: default; opacity: .5; }
 
 /* ---------- 입력칸 (화면 아래에 붙음) ---------- */
 .composer { position: sticky; bottom: 0; z-index: 5; background: var(--wds-bg-alternative); padding: 10px 0 16px; }
