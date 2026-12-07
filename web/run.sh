@@ -15,7 +15,8 @@
 # 답변 (Claude) 에 쓰는 ANTHROPIC_API_KEY 찾는 순서 (키는 화면 · 기록에 찍지 않는다):
 #   1) 이미 환경변수에 있으면 그대로  2) 저장소 루트 .env 에 ANTHROPIC_API_KEY=... 가 있으면 서버가 읽는다
 #   3) bw 가 있고 BW_SESSION (잠금을 푼 세션) 이 있으면 Bitwarden 의 "finmatch ANTHROPIC_API_KEY" 항목. 비밀번호는 묻지 않는다
-#   못 찾으면 경고 한 줄만 찍고 키 없이 띄운다 (검색은 된다. 미리 만든 예시 답 저장본이 있으면 그것도).
+#   키가 있으면 예시 질문까지 모든 답을 실시간으로 만든다 (저장본을 쓰지 않음).
+#   못 찾으면 경고 한 줄만 찍고 키 없이 띄운다 (검색은 된다. 미리 만든 예시 답 저장본이 있으면 예시 질문은 그것으로 답한다).
 cd "$(dirname "$0")" || exit 1
 WEB="$(pwd)"
 REPO="$(cd .. && pwd)"
@@ -51,11 +52,11 @@ elif command -v bw >/dev/null 2>&1 && [ -n "${BW_SESSION:-}" ]; then
     export ANTHROPIC_API_KEY="$KEY"
     say "[키] Bitwarden 에서 API 키를 불러왔어요"
   else
-    say "[경고] Bitwarden 에서 API 키를 불러오지 못했어요 (금고 잠김 · 항목 없음 · 오류). 답변 없이 검색만 돼요 (미리 만든 예시 답이 있으면 그것도)."
+    say "[경고] Bitwarden 에서 API 키를 불러오지 못했어요 (금고 잠김 · 항목 없음 · 오류). 답변 없이 검색만 돼요 (미리 만든 예시 답이 있으면 예시 질문은 그것으로 답해요)."
   fi
   unset KEY
 else
-  say "[경고] API 키가 없어요 (환경변수 · .env · Bitwarden 세션 모두 없음). 답변 없이 검색만 돼요 (미리 만든 예시 답이 있으면 그것도)."
+  say "[경고] API 키가 없어요 (환경변수 · .env · Bitwarden 세션 모두 없음). 답변 없이 검색만 돼요 (미리 만든 예시 답이 있으면 예시 질문은 그것으로 답해요)."
 fi
 
 # ── 같은 포트에 이미 떠 있는 서버 확인 ──

@@ -1,4 +1,5 @@
-"""화면 시험 (시스템 Google Chrome, headless). 서버는 conftest 의 fake_server (가짜 Claude) · nokey_server (키 없음 + 저장본).
+"""화면 시험 (시스템 Google Chrome, headless). 서버는 conftest 의 fake_server (가짜 Claude) · fake_cached_server (가짜 Claude + 저장본)
+· nokey_server (키 없음 + 저장본) · nokey_empty_server (키도 저장본도 없음).
 실제 Claude API 는 부르지 않는다. 화면 글은 시험용 가짜 답이라 실제 답의 품질은 여기서 볼 수 없다 (test_real_smoke.py)."""
 import json
 import re
@@ -6,7 +7,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from conftest import ID_STRICT, needs_models
+from conftest import CACHE_MARK, ID_STRICT, needs_models
 
 pytestmark = needs_models
 
@@ -224,7 +225,7 @@ def test_chat_example_from_cache_without_key(nokey_server, page):
     page.goto(nokey_server.url + "/chat")
     page.locator(".welcome .exq button").nth(1).click()
     expect(page.locator(".msg.answer .ccard").first).to_be_visible(timeout=20_000)
-    expect(page.locator(".msg.answer .ans-head")).to_contain_text("시험용 가짜 답")   # 저장본 (가짜 Claude 로 만든 것)
+    expect(page.locator(".msg.answer .ans-head")).to_contain_text(CACHE_MARK)       # 저장본 (가짜 Claude 로 만든 것)
     expect(page.locator("#q")).to_have_value("")
     assert nokey_server.fake_requests() == []                     # 키 없는 서버는 아무것도 부르지 않음
     # 이어서 손으로 쓴 질문은 실시간이라 키가 없다는 안내 (회색, 개발 용어 없이, 저장본이 있으니 예시를 가리킨다)
@@ -242,8 +243,9 @@ def test_chat_example_from_cache_without_key(nokey_server, page):
 def test_demo_without_key(nokey_server, page):
     page.goto(nokey_server.url + "/")
     presenter_on(page)
-    page.locator("#chips .chip").first.click()                     # 예시는 저장본
-    expect(page.locator(".headline")).to_contain_text("시험용 가짜 답", timeout=20_000)
+    page.locator("#chips .chip").first.click()                     # 키가 없으니 예시는 저장본
+    expect(page.locator(".headline")).to_contain_text(CACHE_MARK, timeout=20_000)
+    expect(page.locator(".why-src")).to_have_text("답변: 저장본")   # 발표자 모드 표시
     page.fill("#q", Q1)
     page.click("#go")                                               # 손으로 쓴 질문은 카드만 + 안내
     expect(page.locator(".headline .msg")).to_contain_text("답변 서비스가 아직 연결되지 않았어요", timeout=20_000)
@@ -316,7 +318,7 @@ def test_demo_example_chip_goes_to_chat_with_cache(nokey_server, page):
     page.locator("#chips .chip").nth(2).click()
     expect(page).to_have_url(nokey_server.url + "/chat")           # 주소에 질문 글 · 쿼리가 없다
     expect(page.locator(".msg.answer .ccard").first).to_be_visible(timeout=20_000)
-    expect(page.locator(".msg.answer .ans-head")).to_contain_text("시험용 가짜 답")   # 저장본
+    expect(page.locator(".msg.answer .ans-head")).to_contain_text(CACHE_MARK)       # 저장본
     expect(page.locator(".msg.user")).to_have_count(1)
     expect(page.locator(".msg.user")).to_have_text(ex["question"])
     expect(page.locator(".msg.bot.nokey")).to_have_count(0)
@@ -463,3 +465,63 @@ def test_no_key_second_turn_keeps_conversation(nokey_server, page):
     page.reload()
     expect(page.locator(".msg.user")).to_have_count(1)
     expect(page.locator(".msg.answer")).to_have_count(1)
+
+
+# ── h) 키가 있으면 예시도 실시간 (저장본이 있어도 쓰지 않음, 2026-12-07) ──────
+def n_generate(server):
+    return sum(r["kind"] == "generate" for r in server.fake_requests())
+
+
+def test_ready_line_says_examples_live(fake_cached_server, nokey_server):
+    """서버 [준비] 줄: 키가 있으면 "예시도 실시간", 키가 없으면 저장본을 쓴다는 말."""
+    ready = [l for l in fake_cached_server.log.read_text(errors="replace").splitlines() if l.startswith("[준비]")][-1]
+    assert "예시 답변 저장본 4개" in ready and "예시도 실시간" in ready
+    ready = [l for l in nokey_server.log.read_text(errors="replace").splitlines() if l.startswith("[준비]")][-1]
+    assert "예시 저장본만" in ready and "예시도 실시간" not in ready
+
+
+def test_demo_example_chip_live_with_key(fake_cached_server, page):
+    """발표자 모드 예시 칩 (/api/answer): 저장본이 있어도 가짜 Claude 를 불러 실시간으로 답한다."""
+    page.goto(fake_cached_server.url + "/")
+    presenter_on(page)
+    n0 = n_generate(fake_cached_server)
+    page.locator("#chips .chip").first.click()
+    headline = page.locator(".headline")
+    expect(headline).to_contain_text("시험용 가짜 답", timeout=20_000)
+    expect(headline).not_to_contain_text(CACHE_MARK)
+    expect(page.locator(".why-src")).to_have_text("답변: 실시간")   # 발표자 모드 표시
+    assert n_generate(fake_cached_server) == n0 + 1
+    last = [e for e in fake_cached_server.requests_log() if e["event"] == "answer"][-1]
+    assert last["source"] == "live" and last["status"] == "ok" and last["question_id"]
+    no_id_in_dom(page)
+
+
+def test_chat_example_button_live_with_key(fake_cached_server, page):
+    """챗봇 예시 단추 (첫 턴): 저장본이 있어도 실시간. 분류는 하지 않는다 (검색 → 답변)."""
+    page.goto(fake_cached_server.url + "/chat")
+    n0 = n_generate(fake_cached_server)
+    page.locator(".welcome .exq button").nth(1).click()
+    head = page.locator(".msg.answer .ans-head")
+    expect(head).to_contain_text("시험용 가짜 답", timeout=20_000)
+    expect(head).not_to_contain_text(CACHE_MARK)
+    assert n_generate(fake_cached_server) == n0 + 1
+    assert page.evaluate("window.__trails").pop() == "retrieve generate"
+    last = [e for e in fake_cached_server.requests_log() if e["event"] == "chat"][-1]
+    assert last["source"] == "live" and last["status"] == "ok" and last["question_id"]
+    no_id_in_dom(page)
+
+
+def test_demo_chip_to_chat_live_with_key(fake_cached_server, page):
+    """발표자 모드가 꺼진 데모 모드 예시 칩 → 챗봇 첫 턴도 실시간."""
+    page.goto(fake_cached_server.url + "/")
+    expect(page.locator("#go")).to_have_text("대화 시작")
+    n0 = n_generate(fake_cached_server)
+    page.locator("#chips .chip").nth(2).click()
+    expect(page).to_have_url(fake_cached_server.url + "/chat")
+    head = page.locator(".msg.answer .ans-head")
+    expect(head).to_contain_text("시험용 가짜 답", timeout=20_000)
+    expect(head).not_to_contain_text(CACHE_MARK)
+    assert n_generate(fake_cached_server) == n0 + 1
+    last = [e for e in fake_cached_server.requests_log() if e["event"] == "chat"][-1]
+    assert last["source"] == "live" and last["question_id"]
+    no_id_in_dom(page)

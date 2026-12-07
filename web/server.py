@@ -10,11 +10,12 @@
 데모 모드 흐름 (질문 하나):
   1. POST /api/search  {question, question_id?} → 검색 (약 0.1초). 카드 10개 (앞 3개가 답변 대상) + ticket.
   2. POST /api/answer  {ticket} → 같은 검색 결과로 분류 → Claude 답변 → 검증 (약 10초, 검색은 다시 하지 않음).
-     예시 질문은 저장본 (rag_answers_cache.jsonl) 이 있으면 바로 돌려준다. 키가 없으면 status=no_key.
+     키가 있으면 예시 질문도 늘 실시간이다. 키가 없을 때만 예시 질문의 저장본 (rag_answers_cache.jsonl) 을 돌려주고,
+     저장본도 없으면 status=no_key. 서버는 저장본을 읽기만 한다 (실시간 답을 써 넣지 않음).
 챗봇 모드 흐름 (턴 하나):
   POST /api/chat {conversation_id?, message, question_id?} → NDJSON 한 줄씩:
      {"type":"start","conversation_id"} → {"type":"stage","stage":"route"|"retrieve"|"generate"} … → {"type":"done","turn"} 또는 {"type":"error"}
-     팀 P.handle(질문, history) 를 스레드에서 돌린다 (기다리는 동안 다른 요청을 막지 않음). 첫 턴이 예시 질문이면 데모 모드 저장본을 쓴다.
+     팀 P.handle(질문, history) 를 스레드에서 돌린다 (기다리는 동안 다른 요청을 막지 않음). 키가 없고 첫 턴이 예시 질문일 때만 데모 모드 저장본을 쓴다.
   GET  /api/chat/{대화 ID} → 저장된 턴 (다시 열었을 때 화면 복원)
 화면으로 가는 모든 JSON 은 safety.scrub 을 거친다 (상품 ID → "이 상품").
 기록: 서버 기록 (server.log) 에는 상태 · 개수 · 시간만, 요청별 분류 · 검증 · 비용 · 시간은 rag_requests.jsonl. 질문 · 답변 글은 적지 않는다.
@@ -68,8 +69,8 @@ async def lifespan(app):
     S["cache"] = rb.AnswerCache()
     S["has_key"] = rb.has_key()
     S["store"] = cv.Store(CONV_DIR)
-    key_msg = ("가짜 Claude (시험용, FINMATCH_FAKE_CLAUDE=1)" if rb.State.fake
-               else "있음" if S["has_key"]
+    key_msg = ("가짜 Claude (시험용, FINMATCH_FAKE_CLAUDE=1) · 예시도 실시간 (저장본 안 씀)" if rb.State.fake
+               else "있음 · 예시도 실시간 (저장본 안 씀)" if S["has_key"]
                else "없음 (답변 없이 검색 · 예시 저장본만)" if len(S["cache"]) else "없음 (키가 없어 검색 (카드) 만 돼요)")
     print(f"[준비] RAG 파이프라인 준비 {secs:.1f}초 · 상품 {len(D.corpus):,}개 · test 질문 {len(D.test)}개 · "
           f"예시 {len(S['examples'])}개 · 예시 답변 저장본 {len(S['cache'])}개 · API 키 {key_msg}", flush=True)
@@ -180,7 +181,7 @@ def search(body: SearchBody):
 @app.post("/api/answer")
 def answer(body: AnswerBody):
     """같은 검색 결과로 답변을 만든다. 평범한 def 라서 스레드에서 돈다 (10초 기다리는 동안 다른 요청을 막지 않음).
-    순서: 이미 만든 답 → 예시 저장본 → 키 확인 → 실시간 (분류 → Claude 답변 → 검증).
+    순서: 이미 만든 답 → 키가 있으면 실시간 (분류 → Claude 답변 → 검증, 예시 질문도) → 키가 없으면 예시 저장본 → 없으면 no_key.
     돌려주는 status: ok · routed (추천 요청이 아님, message 만) · no_key · error. 모두 200 으로 보낸다."""
     with TICKETS_LOCK:
         tk = TICKETS.get(body.ticket)
@@ -192,8 +193,8 @@ def answer(body: AnswerBody):
         r, t0 = tk.r, time.time()
         base = dict(event="answer", ticket=body.ticket[:6], kind=r["kind"], question_id=tk.dataset_qid)
 
-        # 1) 예시 저장본: 데이터셋 질문 (분류 없이 바로 답변하는 길) 만
-        if tk.dataset_qid:
+        # 1) 키가 없을 때만 예시 저장본: 데이터셋 질문 (분류 없이 바로 답변하는 길) 만. 키가 있으면 예시도 실시간
+        if not S["has_key"] and tk.dataset_qid:
             key = rb.cache_key(r["question"], r["context"])
             rec = S["cache"].get(key)
             if rec is not None:
@@ -259,7 +260,7 @@ def chat(body: ChatBody):
     try:
         conv = store.load(cid) or dict(store.new(), id=cid)
         first = not conv["turns"]
-        qid = body.question_id if first else None        # 예시 질문 저장본은 첫 턴에만
+        qid = body.question_id if first else None        # 예시 질문 ID 는 첫 턴에만 (분류 없이 검색 · 답변. 키가 없으면 저장본도 찾음)
         _, dataset_qid = rb.resolve_item(text, qid)
         if dataset_qid is None and len(text) > rb.MAX_QUESTION_CHARS:
             print(f"[대화] 거절 · 길이 {len(text)}자 > {rb.MAX_QUESTION_CHARS}자", flush=True)

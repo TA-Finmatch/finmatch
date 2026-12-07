@@ -1,7 +1,10 @@
 """시험 준비물. 실제 Claude API 는 절대 부르지 않는다.
 
   * fake_server : 가짜 Claude (FINMATCH_FAKE_CLAUDE=1) 서버. 저장본 · 기록 · 대화 폴더는 모두 임시 폴더 (진짜 저장본을 읽거나 고치지 않음).
+  * fake_cached_server: 가짜 Claude 서버인데 예시 4개의 저장본이 채워져 있다. 키가 있으면 저장본을 보지 않고
+                  예시도 실시간으로 답하는지 본다 (2026-12-07 진우님 결정: 저장본은 키가 없을 때만).
   * nokey_server: 키 없는 서버 (FINMATCH_NO_KEY=1 이라 .env 가 있어도 키를 쓰지 않음). 저장본은 가짜 Claude 로 미리 채운 임시 파일.
+  저장본의 결론 (headline) 앞에는 CACHE_MARK 를 붙여 둔다. 화면에 이 글이 보이면 저장본에서 나온 답이다.
   * nokey_empty_server: 키도 저장본도 없는 서버 (저장본을 받지 않은 팀원의 맥과 같음). 예시 질문도 답하지 못한다.
   * page        : 시스템 Google Chrome (headless). 시험이 끝나면 이 페이지가 받은 /api/ 응답 전부에 상품 ID 가 없는지 확인한다.
 서버를 띄우려면 모델 파일 (experiments/out) 이 있어야 한다. 없으면 화면 시험은 건너뛴다 (단위 시험은 돈다).
@@ -24,6 +27,7 @@ REPO = WEB.parent
 sys.path.insert(0, str(WEB))
 
 ID_STRICT = re.compile(r"(?<![A-Za-z0-9])U\d{5}(?!\d)")
+CACHE_MARK = "(시험용 저장본 답)"   # 저장본에만 있는 글. 실시간 가짜 답에는 없다
 STARTUP_TIMEOUT = 300           # 처음 한 번은 토큰 캐시를 만드느라 1분쯤, 그 뒤로는 10초쯤 걸린다
 
 
@@ -85,6 +89,11 @@ class Server:
         p = self.tmp / "fake_requests.jsonl"
         return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()] if p.exists() else []
 
+    def requests_log(self):
+        """서버의 요청 기록 (rag_requests.jsonl 자리의 임시 파일)."""
+        p = self.tmp / "requests.jsonl"
+        return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()] if p.exists() else []
+
     def conversations(self):
         d = self.tmp / "conversations"
         return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in d.glob("*.json")} if d.exists() else {}
@@ -112,17 +121,42 @@ def fake_server(tmp_path_factory):
     s.stop()
 
 
+def fill_cache(tmp):
+    """예시 4개의 저장본을 가짜 Claude 로 임시 파일에 만들고, 결론 앞에 CACHE_MARK 를 붙인다 (열쇠는 요청의 해시라 그대로 맞음).
+    만들 때 생긴 가짜 Claude 기록은 지운다 (서버가 부른 것만 남게)."""
+    pre = subprocess.run([sys.executable, "precompute_rag.py"], cwd=WEB, capture_output=True, text=True, timeout=STARTUP_TIMEOUT,
+                         env=base_env(tmp, FINMATCH_FAKE_CLAUDE="1", FINMATCH_FAKE_DELAY="0"))
+    assert pre.returncode == 0, pre.stdout[-2000:] + pre.stderr[-2000:]
+    path = tmp / "cache.jsonl"
+    recs = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(recs) == 4
+    for rec in recs:
+        a = rec["generation"]["answer"]
+        a["headline"] = f"{CACHE_MARK} {a['headline']}"
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
+    (tmp / "fake_requests.jsonl").unlink(missing_ok=True)
+
+
+@pytest.fixture(scope="session")
+def fake_cached_server(tmp_path_factory):
+    """저장본이 채워진 가짜 Claude 서버. 키가 있으니 예시도 실시간이어야 한다 (저장본을 쓰면 CACHE_MARK 가 보임)."""
+    if not have_models():
+        pytest.skip("모델 파일 (experiments/out) 이 없어요")
+    tmp = tmp_path_factory.mktemp("fake_cached")
+    fill_cache(tmp)
+    s = Server(tmp, base_env(tmp, FINMATCH_FAKE_CLAUDE="1", FINMATCH_FAKE_DELAY="0.3"))
+    assert s.status == {"has_key": True, "fake": True}
+    yield s
+    s.stop()
+
+
 @pytest.fixture(scope="session")
 def nokey_server(tmp_path_factory):
     """예시 4개의 저장본을 가짜 Claude 로 임시 파일에 만든 뒤, 키 없는 서버가 그 저장본을 읽는다."""
     if not have_models():
         pytest.skip("모델 파일 (experiments/out) 이 없어요")
     tmp = tmp_path_factory.mktemp("nokey")
-    pre = subprocess.run([sys.executable, "precompute_rag.py"], cwd=WEB, capture_output=True, text=True, timeout=STARTUP_TIMEOUT,
-                         env=base_env(tmp, FINMATCH_FAKE_CLAUDE="1", FINMATCH_FAKE_DELAY="0"))
-    assert pre.returncode == 0, pre.stdout[-2000:] + pre.stderr[-2000:]
-    assert len((tmp / "cache.jsonl").read_text(encoding="utf-8").splitlines()) == 4
-    (tmp / "fake_requests.jsonl").unlink(missing_ok=True)
+    fill_cache(tmp)
     s = Server(tmp, base_env(tmp, FINMATCH_NO_KEY="1"))
     assert s.status == {"has_key": False, "fake": False}
     yield s

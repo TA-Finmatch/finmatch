@@ -7,8 +7,9 @@
   * 데모 모드 답변: P.handle() 은 검색을 다시 하므로 부르지 않고, handle() 과 같은 순서 (분류 → 답변) 를 저장한 검색 결과로 밟는다 (answer_live).
   * 챗봇 모드: 팀 P.handle(item, history=...) 를 그대로 부른다 (chat_turn). 단계 (분류 → 검색 → 답변) 가 시작될 때마다
     on_stage 로 알려서 화면이 실제 진행을 따라간다. history 는 대화 파일에 두고 pipeline.history_turn 으로 덧붙인다.
-    첫 턴이 예시 질문이면 데모 모드와 같은 저장본 · 열쇠를 쓴다 (키 없이도 된다).
-  * 예시 답변 저장본 (rag_answers_cache.jsonl): 열쇠 = Claude 에 보내는 요청 전체 (모델 · 지시문 · 스키마 · effort · 질문 · 문맥) 의 해시.
+    첫 턴이 예시 질문이고 키가 없을 때만 데모 모드와 같은 저장본 · 열쇠를 쓴다. 키가 있으면 예시도 늘 실시간이다.
+  * 예시 답변 저장본 (rag_answers_cache.jsonl): 키가 없을 때만 쓰는 대체 수단 (2026-12-07 진우님 결정). 서버는 읽기만 하고,
+    실시간 답을 써 넣지 않는다 (쓰는 것은 precompute_rag.py 뿐). 열쇠 = Claude 에 보내는 요청 전체 (모델 · 지시문 · 스키마 · effort · 질문 · 문맥) 의 해시.
     저장하는 것은 모델 원답 (generation) 이고, 검증 · 위험 안내 (rag/verify.py) 는 꺼낼 때마다 새로 돌린다.
   * 화면에 보낼 JSON 은 허용한 칸만 골라 만든다 (browser_*). 상품 ID · 정답 ID · 제외 이유 원문은 보내지 않는다.
     마지막 검사 (상품 ID 를 "이 상품" 으로) 는 server.py 가 safety.scrub 으로 모든 응답에 한 번 더 한다.
@@ -253,27 +254,28 @@ def answer_live(item, r):
 def chat_turn(text, history, question_id=None, cache=None, on_stage=None):
     """고객 말 text 하나를 처리한다. history: 이 대화의 이전 기록 [{"role", "text"}] (오래된 것부터, pipeline 이 최근 5턴만 씀).
     on_stage(name): 단계가 시작될 때 부른다 (route → retrieve → generate). 이 함수를 부른 스레드에서만 쓰인다.
-    첫 턴이 고치지 않은 예시 · test 질문 (question_id) 이면 데모 모드와 같은 저장본을 먼저 찾는다.
+    키가 있으면 (가짜 Claude 포함) 예시 질문도 저장본을 보지 않고 실시간으로 만든다.
+    키가 없을 때만, 첫 턴이 고치지 않은 예시 · test 질문 (question_id) 이면 데모 모드와 같은 저장본을 찾는다.
     반환: (res, source). res 는 handle() 모양 (input = 고객이 쓴 글, history_turn 에 그대로 넣을 수 있음).
           source = cache | live. 키도 저장본도 없으면 (None, "no_key")."""
     _tls.on_stage = on_stage
     try:
         item, dataset_qid = resolve_item(text, question_id) if not history else (text.strip(), None)
         if dataset_qid:
-            # 데이터셋 질문은 분류하지 않는다 (handle 과 같음). 검색 → (저장본 또는 실시간) 답변
+            # 데이터셋 질문은 분류하지 않는다 (handle 과 같음). 검색 → 답변 (키가 있으면 실시간, 없으면 저장본)
             _stage("retrieve")
             r = search(dataset_qid)
-            rec = cache.get(cache_key(r["question"], r["context"])) if cache is not None else None
             res = dict(r)
-            if rec is not None:
-                _stage("generate")
-                res.update(answer_from_generation(r, rec["generation"]))
-                source = "cache"
-            elif has_key():
+            if has_key():
                 res.update(State.P.answer(r))
                 source = "live"
             else:
-                return None, "no_key"
+                rec = cache.get(cache_key(r["question"], r["context"])) if cache is not None else None
+                if rec is None:
+                    return None, "no_key"
+                _stage("generate")
+                res.update(answer_from_generation(r, rec["generation"]))
+                source = "cache"
             res["input"] = text.strip()
             return res, source
         if not has_key():
