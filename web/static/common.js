@@ -157,17 +157,40 @@
     return h("div", { class: "tags" }, tags);
   }
 
-  // "자세히" 단추: 누르면 target 을 펼치고 접는다
-  function toggleButton(target, label) {
-    const btn = h("button", { type: "button", class: "more-toggle", "aria-expanded": "false" }, label || "자세히", chevron());
+  // "자세히" 단추: 누르면 target 을 펼치고 접는다.
+  // opts (챗봇 카드의 "상품 정보" 단추가 씀): cls = 단추에 더 붙일 class, openLabel = 펼쳤을 때 이름 (기본 "접기")
+  function toggleButton(target, label, opts) {
+    const o = opts || {};
+    const closed = label || "자세히";
+    const btn = h("button", { type: "button", class: "more-toggle" + (o.cls ? " " + o.cls : ""), "aria-expanded": "false" }, closed, chevron());
     btn.addEventListener("click", () => {
       const open = target.hidden;
       target.hidden = !open;
       btn.setAttribute("aria-expanded", String(open));
-      btn.firstChild.textContent = open ? "접기" : (label || "자세히");
+      btn.firstChild.textContent = open ? (o.openLabel || "접기") : closed;
     });
     return btn;
   }
+
+  // 상품 정보 줄 (2026-12-07 demo.js 에서 옮김. 데모 모드 카드의 "자세히" 와 챗봇 카드의 "상품 정보" 가 같이 쓴다):
+  // 원금보장 · 만기 · 세제혜택 · 납입 방식 · 중도해지 (이름-값 줄) + 투자전략 전문 (.row.long, 높이 제한 · 안에서 스크롤) + 클래스 목록.
+  // 칸 이름은 서버 rag_bridge.product_info 와 같다. 반환: dl 안에 넣을 줄 (div.row) 의 배열
+  const PRODUCT_INFO_KEYS = ["protected_type", "maturity_type", "tax_type", "payment_type", "liquidity_conditions", "strategy", "class_list"];
+
+  function productInfoRows(c) {
+    const val = (v) => (blank(v) ? "정보 없음" : String(v));
+    const rows = [
+      ["원금보장", c.protected_type], ["만기", c.maturity_type], ["세제혜택", c.tax_type],
+      ["납입 방식", c.payment_type], ["중도해지", c.liquidity_conditions],
+    ].map(([k, v]) => h("div", { class: "row" }, h("dt", { text: k }), h("dd", { text: val(v) })));
+    rows.push(h("div", { class: "row long" }, h("dt", { text: "투자전략" }), h("dd", { text: val(c.strategy) })));
+    rows.push(h("div", { class: "row long" }, h("dt", { text: "클래스 목록" }),
+      h("dd", { text: c.class_list && c.class_list.length ? c.class_list.join(", ") : "정보 없음" })));
+    return rows;
+  }
+
+  // 카드에 상품 정보 칸이 하나라도 왔는지 (이 칸을 넣기 전에 저장된 대화의 카드에는 없다. 그때는 "정보 없음" 줄을 늘어놓지 않는다)
+  const hasProductInfo = (c) => !!c && PRODUCT_INFO_KEYS.some((k) => c[k] !== undefined);
 
   // 위험 안내 목록 (※ 줄). 비었으면 고정 문장
   function noticeList(risk) {
@@ -176,6 +199,6 @@
 
   window.FM = {
     MAX_CHARS, FALLBACK_NOTICE, h, tidy, blank, autosize, getJSON, httpError, store, handoff,
-    riskMeter, chevron, typeIcon, tagList, toggleButton, noticeList,
+    riskMeter, chevron, typeIcon, tagList, toggleButton, productInfoRows, hasProductInfo, noticeList,
   };
 })();

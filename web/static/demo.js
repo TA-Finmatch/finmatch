@@ -326,17 +326,10 @@
     return panel;
   }
 
-  // 자세히: 상품 속성 + 투자전략 + 클래스. 답변이 오면 맨 위에 "상품 설명 발췌" 줄이 붙는다 (setExcerpt).
+  // 자세히: 상품 속성 + 투자전략 + 클래스 (줄 그리기는 common.js 의 FM.productInfoRows, 챗봇 카드의 "상품 정보" 와 같음).
+  // 답변이 오면 맨 위에 "상품 설명 발췌" 줄이 붙는다 (setExcerpt).
   function detailList(c) {
-    const val = (v) => (blank(v) ? "정보 없음" : String(v));
-    const rows = [
-      ["원금보장", c.protected_type], ["만기", c.maturity_type], ["세제혜택", c.tax_type],
-      ["납입 방식", c.payment_type], ["중도해지", c.liquidity_conditions],
-    ].map(([k, v]) => h("div", { class: "row" }, h("dt", { text: k }), h("dd", { text: val(v) })));
-    rows.push(h("div", { class: "row long" }, h("dt", { text: "투자전략" }), h("dd", { text: val(c.strategy) })));
-    rows.push(h("div", { class: "row long" }, h("dt", { text: "클래스 목록" }),
-      h("dd", { text: c.class_list && c.class_list.length ? c.class_list.join(", ") : "정보 없음" })));
-    return h("dl", { class: "detail", hidden: true }, rows);
+    return h("dl", { class: "detail", hidden: true }, window.FM.productInfoRows(c));
   }
 
   // 카드 하나. forAnswer = true 면 답변을 기다리는 카드 (이유 · 유의할 점 자리), false 면 "더 보기" 카드 (이유 없음).

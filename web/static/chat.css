@@ -50,6 +50,10 @@
 .ccard .detail ul { margin: 0; padding: 0 0 0 16px; }
 .ccard .detail li::marker { color: var(--wds-primary); }
 .ccard .detail .row.caution-row dd { color: var(--wds-label-normal); padding-left: 10px; border-left: 2px solid var(--wds-cautionary); }
+/* 자세히 맨 아래 "상품 정보" 토글 (2026-12-07). 줄 모양은 데모 모드 카드의 자세히와 같다 (app.css .detail).
+   카드가 좁아서 (최소 240px) 띄어 쓰지 않은 긴 글 (클래스 목록 등) 이 카드 밖으로 나가지 않게 줄을 바꾼다 */
+.ccard { min-width: 0; }
+.ccard .detail dd { min-width: 0; overflow-wrap: anywhere; }
 .ans-notes { margin-top: 12px; font-size: 12px; line-height: 18px; color: var(--wds-label-alternative); }
 .ans-notes ul { margin: 0; padding: 0; list-style: none; }
 .ans-notes li { display: flex; gap: 6px; padding: 2px 0; }

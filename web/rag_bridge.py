@@ -303,16 +303,26 @@ def _clean(s):
     return (_strip_ids(s) if _strip_ids else ver.ID_RE.sub("", s)).strip()
 
 
+def product_info(t):
+    """카드 "자세히" 의 상품 정보 칸 (원금보장 · 만기 · 세제혜택 · 납입 방식 · 중도해지 · 투자전략 · 클래스 목록).
+    데모 모드 카드 (card) 와 챗봇 카드 (chat_card) 가 같이 쓴다 (화면은 common.js 의 FM.productInfoRows 로 같이 그린다).
+    클래스 목록은 같은 조건으로 묶은 상품들의 클래스를 모은 것 (t["classes"]). 상품 ID 는 넣지 않는다."""
+    p = t["product"]
+    return dict(
+        protected_type=p.get("protected_type"), maturity_type=p.get("maturity_type"),
+        tax_type=ctx.yes_no(p.get("tax_type")), payment_type=p.get("payment_type"),
+        liquidity_conditions=p.get("liquidity_conditions"), strategy=p.get("strategy"),
+        class_list=list(t.get("classes") or []),
+    )
+
+
 def card(slot, t):
     """검색 결과 한 묶음을 카드로. slot = 검색 순위 (1~10). 상품 ID 는 넣지 않는다."""
     p = t["product"]
     return dict(
         slot=slot, fund_name=p["fund_name"], account=ctx.account_label(p),
         product_type=p.get("product_type"), investment_type=p.get("investment_type"),
-        risk_grade=p.get("risk_grade"), protected_type=p.get("protected_type"), maturity_type=p.get("maturity_type"),
-        tax_type=ctx.yes_no(p.get("tax_type")), payment_type=p.get("payment_type"),
-        liquidity_conditions=p.get("liquidity_conditions"), strategy=p.get("strategy"),
-        class_list=list(t.get("classes") or []),
+        risk_grade=p.get("risk_grade"), **product_info(t),
         ltr_score=t.get("ltr_score"), stage1_rank=t.get("stage1_rank"),   # 발표자 모드 작은 글
     )
 
@@ -389,10 +399,11 @@ def browser_unavailable(status, message):
 
 
 def chat_card(t):
-    """챗봇 말풍선 안의 작은 카드: 이름 · 가입 구분 · 유형 · 위험등급만 (상품 ID 없음)."""
+    """챗봇 말풍선 안의 작은 카드: 이름 · 가입 구분 · 유형 · 위험등급 + "상품 정보" 토글에 넣을 칸 (product_info, 데모 모드 카드와 같은 칸).
+    상품 ID 와 발표자 모드 칸 (검색 순위 · 점수) 은 넣지 않는다. 대화 파일의 화면용 턴에도 이대로 저장돼 다시 열 때 그대로 그린다."""
     p = t["product"]
     return dict(fund_name=p["fund_name"], account=ctx.account_label(p), product_type=p.get("product_type"),
-                investment_type=p.get("investment_type"), risk_grade=p.get("risk_grade"))
+                investment_type=p.get("investment_type"), risk_grade=p.get("risk_grade"), **product_info(t))
 
 
 def browser_chat(res, source):

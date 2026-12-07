@@ -14,7 +14,7 @@
 (() => {
   "use strict";
 
-  const { MAX_CHARS, h, tidy, blank, getJSON, httpError, store, riskMeter, typeIcon, tagList, toggleButton, noticeList } = window.FM;
+  const { MAX_CHARS, h, tidy, blank, getJSON, httpError, store, riskMeter, typeIcon, tagList, toggleButton, productInfoRows, hasProductInfo, noticeList } = window.FM;
   const CID_KEY = "finmatch.chat.conversation";
   const STAGE_TEXT = {
     route: "질문을 이해하고 있어요",
@@ -131,6 +131,9 @@
   }
 
   // 상품 답의 작은 카드: 이름 · 꼬리표 · 위험도 막대 · 이유 한 줄. 자세히: 이유 전부 · 상품 설명 발췌 · 유의할 점
+  //   + 맨 아래 "상품 정보" 토글 (2026-12-07): 처음엔 접혀 있고, 펼치면 데모 모드 카드의 자세히와 같은 줄 (FM.productInfoRows).
+  //   서버가 상품 정보 칸을 보낸 카드만 (이 칸을 넣기 전에 저장된 대화의 카드에는 토글을 달지 않는다).
+  //   자세히 칸 = div.cdetail 하나 (이유 등 dl.detail · 상품 정보 단추 · 상품 정보 dl.detail.pinfo 를 나란히). 단추를 dl 안에 넣지 않는다.
   function compactCard(it, n) {
     const c = it.card || {};
     const reasons = (it.reasons || []).filter((t) => !blank(t));
@@ -145,15 +148,22 @@
     if (!blank(it.caution)) {
       rows.push(h("div", { class: "row long caution-row" }, h("dt", { text: "유의할 점" }), h("dd", { text: tidy(it.caution).trim() })));
     }
-    const detail = h("dl", { class: "detail", hidden: true }, rows);
+    let info = null;
+    if (hasProductInfo(c)) {
+      const list = h("dl", { class: "detail pinfo", hidden: true }, productInfoRows(c));
+      info = [toggleButton(list, "상품 정보", { cls: "pinfo-toggle", openLabel: "상품 정보 접기" }), list];
+    }
+    const has = rows.length || info;
+    const detail = has ? h("div", { class: "cdetail", hidden: true },
+      rows.length ? h("dl", { class: "detail" }, rows) : null, info) : null;
     return h("article", { class: "ccard" },
       h("div", { class: "card-top" }, h("span", { class: "rank", text: `추천 ${n}` }), typeIcon(c)),
       h("h3", { class: "name", text: c.fund_name || "" }),
       tagList(c),
       riskMeter(c.risk_grade),
       reasons.length ? h("p", { class: "reason1", text: tidy(reasons[0]).trim() }) : null,
-      rows.length ? toggleButton(detail) : null,
-      rows.length ? detail : null);
+      has ? toggleButton(detail) : null,
+      detail);
   }
 
   // 서버가 준 답 하나 → 말풍선

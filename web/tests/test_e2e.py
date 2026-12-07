@@ -525,3 +525,127 @@ def test_demo_chip_to_chat_live_with_key(fake_cached_server, page):
     last = [e for e in fake_cached_server.requests_log() if e["event"] == "chat"][-1]
     assert last["source"] == "live" and last["question_id"]
     no_id_in_dom(page)
+
+
+# ── g) 챗봇 카드의 "상품 정보" 토글 (2026-12-07) ────────────────────
+INFO_KEYS = ["protected_type", "maturity_type", "tax_type", "payment_type", "liquidity_conditions", "strategy", "class_list"]
+INFO_LABELS = ["원금보장", "만기", "세제혜택", "납입 방식", "중도해지", "투자전략", "클래스 목록"]
+
+
+def chat_done(server, body):
+    """POST /api/chat 의 NDJSON 에서 done 줄의 답."""
+    code, raw = server.post("/api/chat", body)
+    assert code == 200
+    lines = [json.loads(l) for l in raw.decode("utf-8").splitlines() if l.strip()]
+    done = [l for l in lines if l["type"] == "done"]
+    assert len(done) == 1, lines
+    return lines[0]["conversation_id"], done[0]
+
+
+@pytest.mark.parametrize("which", ["fake_server", "nokey_server"])
+def test_chat_card_has_same_product_info_as_demo(which, request):
+    """챗봇 답 (스트림 done 줄 · GET 복원 · 대화 파일) 의 카드에 데모 모드 카드와 같은 상품 정보 칸이 같은 값으로 온다.
+    nokey_server 는 키가 없어 예시 답이 저장본에서 나오는 길."""
+    server = request.getfixturevalue(which)
+    ex = server.get_json("/api/examples")[0]
+    code, raw = server.post("/api/search", {"question": ex["question"], "question_id": ex["question_id"]})
+    assert code == 200
+    demo = {c["slot"]: c for c in json.loads(raw)["cards"]}
+    cid, done = chat_done(server, {"message": ex["question"], "question_id": ex["question_id"]})
+    a = done["turn"]["answer"]
+    assert a["status"] == "ok" and a["items"] and done["saved"]
+    if which == "nokey_server":
+        assert CACHE_MARK in a["headline"]                         # 저장본 길
+    restored = server.get_json(f"/api/chat/{cid}")["turns"][0]["answer"]
+    stored = server.conversations()[cid]["turns"][0]["answer"]
+    for got in (a, restored, stored):
+        for it in got["items"]:
+            for k in INFO_KEYS:
+                assert it["card"][k] == demo[it["slot"]][k], (k, it["slot"])
+            assert "slot" not in it["card"] and "ltr_score" not in it["card"]   # 발표자 모드 칸은 넣지 않는다
+    assert not ID_STRICT.search(json.dumps(stored, ensure_ascii=False))
+
+
+def test_chat_card_product_info_toggle(fake_server, page):
+    page.set_viewport_size({"width": 1024, "height": 800})
+    page.goto(fake_server.url + "/chat")
+    page.locator(".welcome .exq button").first.click()
+    cards = page.locator(".msg.answer .ccard")
+    expect(cards).to_have_count(2, timeout=20_000)
+    card = cards.first
+    pbtn = card.locator(".pinfo-toggle")
+    pinfo = card.locator(".pinfo")
+    expect(pbtn).to_be_hidden()                                    # 자세히를 펼치기 전에는 안 보인다
+    card.locator(".more-toggle").first.click()                     # 자세히
+    expect(card.locator(".detail").first).to_contain_text("상품 설명 발췌")
+    expect(pbtn).to_be_visible()
+    expect(pbtn).to_have_attribute("aria-expanded", "false")
+    expect(pinfo).to_be_hidden()                                   # 처음에는 접혀 있다
+    # 상품 정보 단추는 자세히 칸의 맨 아래 (이유 · 발췌 · 유의할 점 다음)
+    assert card.locator(".cdetail").evaluate("el => el.lastElementChild.classList.contains('pinfo')")
+    pbtn.click()
+    expect(pbtn).to_have_attribute("aria-expanded", "true")
+    expect(pbtn).to_contain_text("상품 정보 접기")
+    expect(pinfo).to_be_visible()
+    assert pinfo.locator("dt").all_inner_texts() == INFO_LABELS
+    strat = pinfo.locator(".row.long dd").first                    # 투자전략: 높이 제한 + 안에서 스크롤 (데모 모드와 같음)
+    assert strat.evaluate("el => [getComputedStyle(el).maxHeight, getComputedStyle(el).overflowY]") == ["260px", "auto"]
+    text_before = pinfo.inner_text()
+
+    # 1024 폭: 모든 카드의 자세히와 상품 정보를 펼쳐도 가로로 넘치지 않는다
+    for i in range(1, cards.count()):
+        c = cards.nth(i)
+        c.locator(".more-toggle").first.click()
+        c.locator(".pinfo-toggle").click()
+    expect(page.locator(".pinfo:visible")).to_have_count(2)
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    for i in range(cards.count()):
+        assert cards.nth(i).evaluate("el => el.scrollWidth <= el.clientWidth + 1"), f"{i + 1}번째 카드가 가로로 넘침"
+
+    pbtn.click()                                                   # 다시 누르면 접힌다
+    expect(pinfo).to_be_hidden()
+    expect(pbtn).to_have_attribute("aria-expanded", "false")
+    expect(pbtn).to_have_text("상품 정보")
+
+    # 새로 고침 뒤 (서버에서 복원) 에도 같은 토글 · 같은 내용
+    page.reload()
+    card = page.locator(".msg.answer .ccard").first
+    expect(page.locator(".msg.answer .ccard")).to_have_count(2)
+    expect(card.locator(".pinfo")).to_be_hidden()
+    card.locator(".more-toggle").first.click()
+    card.locator(".pinfo-toggle").click()
+    expect(card.locator(".pinfo")).to_be_visible()
+    assert card.locator(".pinfo").inner_text() == text_before
+    card.locator(".pinfo-toggle").click()
+    expect(card.locator(".pinfo")).to_be_hidden()
+    no_id_in_dom(page)
+
+    # 상품 정보 칸이 없던 때 저장된 대화: 토글을 달지 않고 ("정보 없음" 줄을 늘어놓지 않음) 자세히는 그대로
+    conv = fake_server.conversations()[chat_cid(page)]
+    old_id = "0" * 31 + "1"
+    conv["id"] = old_id
+    for t in conv["turns"]:
+        for it in t["answer"]["items"]:
+            it["card"] = {k: v for k, v in it["card"].items() if k not in INFO_KEYS}
+    (fake_server.tmp / "conversations" / f"{old_id}.json").write_text(json.dumps(conv, ensure_ascii=False), encoding="utf-8")
+    page.evaluate(f"localStorage.setItem('{CID_KEY}', '{old_id}')")
+    page.reload()
+    expect(page.locator(".msg.answer .ccard")).to_have_count(2)
+    expect(page.locator(".pinfo-toggle")).to_have_count(0)
+    page.locator(".msg.answer .ccard").first.locator(".more-toggle").click()
+    expect(page.locator(".msg.answer .ccard").first.locator(".detail")).to_contain_text("상품 설명 발췌")
+
+
+def test_demo_card_detail_unchanged(fake_server, page):
+    """데모 모드 카드의 자세히는 그대로: 상품 정보 줄이 바로 (토글 없이) 있고, 답이 오면 맨 위에 발췌."""
+    page.goto(fake_server.url + "/")
+    presenter_on(page)
+    page.locator("#chips .chip").first.click()
+    expect(page.locator(".headline")).to_contain_text("시험용 가짜 답", timeout=20_000)
+    card = answer_cards(page).first
+    detail = card.locator(".detail")
+    expect(detail).to_be_hidden()
+    card.locator(".more-toggle").click()
+    expect(detail).to_be_visible()
+    assert detail.locator("dt").all_inner_texts() == ["상품 설명 발췌"] + INFO_LABELS
+    expect(page.locator(".pinfo-toggle")).to_have_count(0)
