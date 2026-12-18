@@ -1,0 +1,34 @@
+{
+  "TF-IDF": {
+    "config": {
+      "ngram": [
+        1,
+        1
+      ],
+      "sublinear": false,
+      "max_df": 0.5,
+      "min_df": 2
+    },
+    "validation": {
+      "precision3": 0.07328125,
+      "recall3": 0.10424479166666666,
+      "ndcg3": 0.10254888836569187
+    }
+  },
+  "TF-IDF + N-gram": {
+    "config": {
+      "ngram": [
+        1,
+        3
+      ],
+      "sublinear": true,
+      "max_df": 0.5,
+      "min_df": 1
+    },
+    "validation": {
+      "precision3": 0.103125,
+      "recall3": 0.14596354166666667,
+      "ndcg3": 0.14362787837535895
+    }
+  }
+}

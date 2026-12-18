@@ -1,0 +1,43 @@
+# Python 3.12.14
+# Direct dependencies and the core embedding stack are pinned
+
+# Data processing and numerical computation
+numpy==2.5.4
+pandas==2.3.3
+scipy==1.18.1
+
+# Korean morphological analysis and tokenization
+kiwipiepy==0.22.2
+
+# TF-IDF, topic models, similarity search, and evaluation
+scikit-learn==1.9.1
+
+# LambdaMART reranker (experiments/step12_ltr.py, step35_ltr_save.py)
+lightgbm==4.6.0
+
+# LLM judging / reranking attempts (experiments/archive/step28, step31)
+anthropic==0.125.0
+
+# Word2Vec, FastText, and topic models
+gensim==4.4.0
+
+# Pretrained sentence embeddings
+torch==2.9.1
+sentence-transformers==5.1.2
+transformers==4.57.3
+tokenizers==0.22.1
+huggingface-hub==0.36.0
+
+# Visualization
+matplotlib==3.10.7
+seaborn==0.13.2
+
+# Progress bars and environment variables
+tqdm==4.67.1
+python-dotenv==1.2.1
+
+# Compatibility with existing langchain-core 1.2.6
+packaging==25.0
+
+# Jupyter notebook support in VS Code
+ipykernel==6.30.1

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>finmatch 챗봇</title>
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4D3A'/%3E%3Ctext x='16' y='22' font-size='17' font-family='system-ui' font-weight='800' fill='white' text-anchor='middle'%3Ef%3C/text%3E%3C/svg%3E">
+  <link rel="preload" href="/static/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/chat.css">
+</head>
+
+<body class="chat-page">
+  <!-- 맨 위 줄 (데모 모드와 같음) -->
+  <header class="nav">
+    <div class="nav-in">
+      <a class="logo" href="/" aria-label="finmatch 처음 화면">fin<i>match</i></a>
+      <nav class="navr tabs" aria-label="화면 고르기"><a href="/">데모 모드</a><a class="on" href="/chat" aria-current="page">챗봇 모드</a></nav>
+    </div>
+  </header>
+
+  <main class="chat-wrap">
+    <div class="chat-head">
+      <h1 class="chat-title">상품 추천 챗봇</h1>
+      <button type="button" class="linkbtn" id="new-chat">새 대화</button>
+    </div>
+
+    <!-- 대화 (말풍선). 빈 대화면 인사 + 예시 질문 단추 -->
+    <section class="thread" id="thread" aria-live="polite" aria-label="대화"></section>
+
+    <!-- 입력칸 (화면 아래에 붙어 있음) -->
+    <form class="composer" id="composer" autocomplete="off">
+      <!-- 예시 질문 줄 (첫 화면이 지나면 늘 보임). 누르면 새 대화로 시작한다 -->
+      <div class="exbar" id="exbar" hidden>
+        <span class="ex-label" id="exbar-label">예시 질문</span>
+        <div class="chips" id="exbar-chips" role="group" aria-labelledby="exbar-label"></div>
+      </div>
+      <div class="cbox">
+        <label class="sr" for="q">메시지</label>
+        <textarea id="q" rows="1" placeholder="예: 노후 대비로 세금 혜택을 받으면서 꾸준히 넣을 펀드가 있을까요?"></textarea>
+        <div class="cbox-row">
+          <span class="hint"><kbd>Enter</kbd> 보내기 · <kbd>Shift</kbd><kbd>Enter</kbd> 줄바꿈</span>
+          <span class="count" id="count" aria-live="polite"></span>
+          <button type="submit" id="send">보내기</button>
+        </div>
+      </div>
+      <p class="cerr" id="composer-err" role="alert" hidden></p>
+      <!-- 늘 보이는 위험 안내 한 줄 -->
+      <p class="risk-line" id="risk-line" role="note">참고용 안내이며 투자 권유가 아니에요. 펀드는 예금자보호 대상이 아니고 원금 손실이 생길 수 있어요.</p>
+    </form>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/chat.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,51 @@
+{
+  "name": "ft-final-C2",
+  "base": "nlpai-lab/KURE-v1",
+  "args": {
+    "base": "nlpai-lab/KURE-v1",
+    "name": "ft-final-C2",
+    "max_len": 512,
+    "epochs": 3,
+    "batch_size": 64,
+    "mini_batch": 16,
+    "lr": 1e-05,
+    "negatives": 2,
+    "hn_top": 30,
+    "eval_batch": 64,
+    "train_embeddings": false,
+    "mine": "ft-C",
+    "corpus_pairs": "none",
+    "final": true,
+    "denoise": "none",
+    "llm_labels": "/workspace/finmatch/experiments/out/denoise_llm.jsonl",
+    "llm_drop": "적합",
+    "ce_scores": "/workspace/finmatch/experiments/out/denoise_ce.jsonl",
+    "ce_margin": 0.0,
+    "seed": 0,
+    "smoke": false,
+    "make_tiny": null
+  },
+  "n_train_questions": 6400,
+  "n_pairs": 14306,
+  "n_dev": 1000,
+  "history": [
+    {
+      "epoch": 0,
+      "R@3": NaN,
+      "NDCG@3": NaN,
+      "R@100": NaN
+    }
+  ],
+  "best": {
+    "epoch": 3,
+    "R@3": NaN,
+    "NDCG@3": NaN,
+    "R@100": NaN
+  },
+  "zero_shot": {
+    "R@3": NaN,
+    "NDCG@3": NaN,
+    "R@100": NaN
+  },
+  "train_seconds": 7332
+}

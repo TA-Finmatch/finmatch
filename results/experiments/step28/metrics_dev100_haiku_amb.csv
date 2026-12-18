@@ -1,0 +1,3 @@
+﻿cands,n_questions,orig_R@3,orig_Hit@3,orig_NDCG@3,aug_P@3,aug_Hit@3,aug_NDCG@3,aug_R@3_origdenom,aug_n_relevant,judged@3
+candidates_step12_dev.jsonl,100,0.325,0.64,0.3203,0.94,0.97,0.5791,0.9533,26.9,1.0
+candidates_step6_dev.jsonl,100,0.23,0.47,0.243,0.9533,0.99,0.5273,0.9783,26.9,1.0
