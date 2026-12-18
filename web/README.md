@@ -12,7 +12,7 @@
 
 ## 준비
 
-웹 데모 코드는 git 의 `feat/web-demo` 브랜치로 받습니다 (`git fetch` 뒤 `git checkout feat/web-demo`).
+웹 데모 코드는 `main` (또는 `develop`) 브랜치에 들어 있습니다.
 
 1. **모델 파일**: RAG 인계 자료의 `finmatch_rag_models.zip` 을 저장소 루트에서 풀어 `experiments/out/` 에 둡니다 (임베딩 모델 · LambdaMART · 임베딩, 약 2.2GB. git 에 없음).
    저장소 루트에서 `unzip finmatch_rag_models.zip` 을 돌리면 됩니다 (zip 안 경로가 `experiments/out/` 으로 시작).
