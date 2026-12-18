@@ -49,6 +49,23 @@
 
 GPU 학습(파인튜닝)은 RunPod 에서 했습니다. 방법은 `experiments/RUNPOD.md` 와 `experiments/run_final_model_runpod.sh` 에 있습니다.
 
+## RAG 추천 답변과 데모 웹
+
+검색 상위 3개 상품을 Claude 에 넘겨 근거가 있는 추천 답변을 만드는 코드는 `rag/` 에, 브라우저 데모는 `web/` 에 있습니다.
+
+| 단계 | 파일 | 하는 일 |
+|---|---|---|
+| 0 | `rag/route.py` | 입력 분류 (Claude Haiku 5.5): 추천 요청 / 조건 부족 / 관계없는 말. 대화가 이어지면 검색용 질문 한 문장으로 다시 씀 |
+| 1 | `rag/retrieve.py` | 위 최종 검색 파이프라인 (후보 100개 → LambdaMART) 으로 상위 3개 상품 |
+| 2 | `rag/context.py` | 상품 정보를 프롬프트용 글로 정리 |
+| 3 | `rag/generate.py` | Claude 로 추천 이유 · 근거 인용 · 유의점 답변 생성 (JSON) |
+| 4 | `rag/verify.py` | 상품 ID · 인용 검증, 상품명 · 위험 안내 붙이기 |
+| 진입점 | `rag/pipeline.py` | 위 단계를 차례로 실행 (`--interactive` 로 대화형) |
+| 평가 | `rag/evaluate.py` | 검색 지표, 자동 점검, LLM 판정 |
+| 데모 | `web/` | 데모 모드 (`/`) 와 챗봇 모드 (`/chat`). 실행 방법은 `web/README.md` |
+
+RAG 와 데모를 돌리려면 파인튜닝 임베딩 모델 파일 (`experiments/out/`, 약 2.2GB, git 에 없음) 과 저장소 루트 `.env` 의 `ANTHROPIC_API_KEY` 가 필요합니다.
+
 ## 시도했지만 최종에 넣지 않은 것
 
 NLP 방법을 넓게 비교했고, dev 에서 최종 파이프라인보다 나아지지 않은 시도는 아래와 같습니다.
@@ -100,6 +117,8 @@ finmatch/
 ├─ experiments/           최종 파이프라인 스크립트
 │  ├─ archive/            최종에 넣지 않은 시도의 대표 스크립트
 │  └─ splits/             train/dev 질문 분할 ID
+├─ rag/                  RAG 추천 답변 (분류 → 검색 → 문맥 → 생성 → 검증)
+├─ web/                  데모 웹 (FastAPI, 데모 모드 · 챗봇 모드)
 ├─ results/
 │  ├─ tfidf/, topic/      방법별 결과
 │  └─ experiments/        지표, 파인튜닝 리포트, dev 비교, 최종 LambdaMART 모델
